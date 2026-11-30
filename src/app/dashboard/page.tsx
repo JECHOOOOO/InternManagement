@@ -1,29 +1,21 @@
 "use client";
 
 import Link from "next/link";
-import { Suspense, useEffect, useMemo, useState } from "react";
+import { Suspense, useMemo, useState } from "react";
 import {
   Bell,
-  BellRing,
-  Camera,
   CheckCircle2,
   Clock,
   FilePenLine,
   MessageSquare,
   QrCode,
   Sticker,
-  Trash2,
 } from "lucide-react";
 import { AccessibleModal } from "@/components/AccessibleModal";
 import { TodayCleanersCard } from "@/components/cleaning/TodayCleanersCard";
 import { useInternApp } from "@/context/InternAppContext";
 import { getUnreturnedItemsForAccount } from "@/lib/inventoryStore";
 import { summarizeWorklogs } from "@/lib/worklogSummary";
-
-function isAtOrPast430Pm(): boolean {
-  const now = new Date();
-  return now.getHours() > 16 || (now.getHours() === 16 && now.getMinutes() >= 30);
-}
 
 function DashboardContent() {
   const {
@@ -37,7 +29,6 @@ function DashboardContent() {
     announce,
   } = useInternApp();
 
-  const [photoError, setPhotoError] = useState<string | null>(null);
   const [labelsOpen, setLabelsOpen] = useState(false);
   const [chatOpen, setChatOpen] = useState(false);
   const [chatDraft, setChatDraft] = useState("");
@@ -45,64 +36,10 @@ function DashboardContent() {
     {
       id: "msg-1",
       sender: "Ops Desk (Demo)",
-      text: "Reminder: pagdating ng 4:30 PM, simulan ang paglilinis at kumuha ng picture ng output.",
+      text: "Reminder: kapag lumabas ang cleaning notif, simulan ang paglilinis at kumuha ng picture pagkatapos.",
       time: "9:15 AM",
     },
   ]);
-
-  const isAssignedToMeToday = state.cleaningRoster.assignedAccountIds.includes(
-    state.accountId
-  );
-  const myProofToday =
-    state.cleaningRoster.completedTodayByAccount[state.accountId];
-
-  // Automatically trigger the 4:30 PM cleaning notification ONLY for the interns assigned today
-  useEffect(() => {
-    if (!state.timedIn || !isAssignedToMeToday) return;
-    const checkTime = () => {
-      if (isAtOrPast430Pm() && !state.cleaningDuty.reminderTriggeredAt430) {
-        triggerCleaningReminder430(true);
-      }
-    };
-    checkTime();
-    const intervalId = window.setInterval(checkTime, 30_000);
-    return () => window.clearInterval(intervalId);
-  }, [
-    state.timedIn,
-    isAssignedToMeToday,
-    state.cleaningDuty.reminderTriggeredAt430,
-    triggerCleaningReminder430,
-  ]);
-
-  const show430Notif =
-    state.timedIn &&
-    isAssignedToMeToday &&
-    (state.cleaningDuty.reminderTriggeredAt430 || Boolean(myProofToday));
-
-  const handleCleaningPhotoSelect = (
-    e: React.ChangeEvent<HTMLInputElement>
-  ) => {
-    const file = e.target.files?.[0];
-    if (!file) return;
-    if (!file.type.startsWith("image/")) {
-      setPhotoError("Pumili lamang ng image file (JPG, PNG, o WebP).");
-      return;
-    }
-    setPhotoError(null);
-    const reader = new FileReader();
-    reader.onload = () => {
-      if (typeof reader.result === "string") {
-        submitCleaningProof(
-          reader.result,
-          file.name || "cleaning-output.jpg",
-          ""
-        );
-      }
-    };
-    reader.readAsDataURL(file);
-    // Reset input value so re-selecting the same file still fires onChange
-    e.target.value = "";
-  };
 
   const pendingLabelsCount = useMemo(
     () =>
@@ -218,46 +155,37 @@ function DashboardContent() {
         </div>
       )}
 
-      {/* Today's Assigned Cleaners (Mobile Home View) */}
+      {/* Today's Assigned Cleaners (Mobile Home View — shown only after Time In) */}
       <TodayCleanersCard
+        timedIn={state.timedIn}
         roster={state.cleaningRoster}
+        cleaningDuty={state.cleaningDuty}
         currentAccountId={state.accountId}
+        onTriggerReminder430={triggerCleaningReminder430}
+        onSubmitProof={submitCleaningProof}
+        onClearProof={clearCleaningProof}
         className="md:hidden"
       />
 
-      {/* ANG TRABAHO MO · PAGLILINIS */}
-      <section
-        id="paglilinis"
-        aria-labelledby="trabaho-mo-heading"
-        className="ashai-card rounded-2xl border border-[var(--border-subtle)] bg-[var(--bg-card)] p-4"
-      >
-        <div className="flex flex-wrap items-center justify-between gap-2 border-b border-[var(--border-subtle)] pb-3">
+      {/* Prompt to Time In (Mobile Home View — shown before Time In) */}
+      {!state.timedIn ? (
+        <section
+          aria-labelledby="trabaho-mo-heading"
+          className="ashai-card rounded-2xl border border-[var(--border-subtle)] bg-[var(--bg-card)] p-4 md:hidden"
+        >
           <h2
             id="trabaho-mo-heading"
             className="text-xs font-bold tracking-[0.14em] text-[var(--text-muted)] uppercase"
           >
-            {state.timedIn && isAssignedToMeToday
-              ? "Ang trabaho mo · Paglilinis"
-              : "Ang trabaho mo"}
+            Ang trabaho mo
           </h2>
-          {state.timedIn && isAssignedToMeToday ? (
-            <button
-              type="button"
-              onClick={() => triggerCleaningReminder430(!show430Notif)}
-              className="min-h-8 rounded-lg border border-[var(--border-control)] bg-[var(--bg-card-inner)] px-2.5 py-1 text-[0.7rem] font-semibold text-[var(--text-secondary)] transition hover:border-[var(--accent-teal)] hover:text-[var(--text-primary)]"
-            >
-              {show430Notif ? "Itago 4:30 PM preview" : "Preview 4:30 PM Notif"}
-            </button>
-          ) : null}
-        </div>
-
-        {!state.timedIn ? (
-          <div className="mt-3.5 rounded-xl border border-[var(--border-subtle)] bg-[var(--bg-card-inner)] p-4">
+          <div className="mt-3 rounded-xl border border-[var(--border-subtle)] bg-[var(--bg-card-inner)] p-4">
             <p className="text-sm font-semibold text-[var(--text-primary)]">
               Hindi ka pa naka-time in ngayon.
             </p>
             <p className="mt-1 text-xs leading-relaxed text-[var(--text-muted)]">
-              Mag-time in muna para makita ang task mo ngayong araw.
+              Mag-time in muna para makita ang mga nakatakdang cleaners ngayong
+              araw.
             </p>
             <Link
               href="/oras"
@@ -266,119 +194,8 @@ function DashboardContent() {
               Pumunta sa Oras para mag-Time In
             </Link>
           </div>
-        ) : !isAssignedToMeToday ? (
-          <div className="mt-3.5 rounded-xl border border-[var(--border-subtle)] bg-[var(--bg-card-inner)] p-4">
-            <p className="text-sm font-bold text-[var(--text-primary)]">
-              Wala kang nakatask na paglilinis ngayong araw.
-            </p>
-            <p className="mt-1 text-xs leading-relaxed text-[var(--text-muted)]">
-              Mag-aabiso ang system kapag ikaw na ang nakatask.
-            </p>
-          </div>
-        ) : (
-          <div className="mt-3.5 space-y-3.5">
-            {/* Post Time-In Assignment Banner */}
-            <div className="rounded-xl border border-[var(--border-teal)] bg-[var(--accent-teal-soft)] p-4">
-              <p className="text-base font-extrabold text-[var(--text-primary)]">
-                Ikaw ang nakatask ngayon sa paglilinis
-              </p>
-              <p className="mt-1 text-xs leading-relaxed text-[var(--text-secondary)]">
-                May abiso pagdating ng{" "}
-                <strong className="text-[var(--accent-teal)]">4:30 PM</strong>{" "}
-                para magsimula at mag-submit ng picture.
-              </p>
-            </div>
-
-            {/* 4:30 PM Notification + Take Picture Output */}
-            {show430Notif ? (
-              <div className="space-y-3.5 rounded-xl border border-[var(--border-amber)] bg-[var(--bg-card-inner)] p-4">
-                <div
-                  role="status"
-                  className="flex items-start gap-2.5 rounded-xl border border-[var(--border-amber)] bg-[var(--accent-amber-soft)] p-3"
-                >
-                  <BellRing
-                    className="mt-0.5 size-5 shrink-0 text-[var(--accent-amber)]"
-                    aria-hidden="true"
-                  />
-                  <div className="min-w-0">
-                    <p className="text-sm font-extrabold text-[var(--accent-amber)]">
-                      4:30 PM — Simulan mo na maglinis
-                    </p>
-                    <p className="mt-0.5 text-xs leading-relaxed text-[var(--text-secondary)]">
-                      Kumuha ng picture ng output pagkatapos maglinis.
-                    </p>
-                  </div>
-                </div>
-
-                {myProofToday ? (
-                  <div className="space-y-3 rounded-xl border border-[var(--border-teal)] bg-[var(--bg-card)] p-3.5">
-                    <div className="flex flex-wrap items-center justify-between gap-2">
-                      <span className="inline-flex items-center gap-1.5 text-xs font-extrabold text-[var(--accent-teal)]">
-                        <CheckCircle2 className="size-4" aria-hidden="true" />
-                        Tapos na ang paglilinis · Submitted{" "}
-                        {myProofToday.completedAtLabel}
-                      </span>
-                      <button
-                        type="button"
-                        onClick={clearCleaningProof}
-                        className="inline-flex min-h-8 items-center gap-1 rounded-lg border border-[var(--border-control)] px-2.5 py-1 text-xs font-semibold text-[var(--text-secondary)] hover:bg-[var(--bg-card-hover)] hover:text-[var(--text-primary)]"
-                      >
-                        <Trash2 className="size-3.5" aria-hidden="true" />
-                        Palitan
-                      </button>
-                    </div>
-                    {/* eslint-disable-next-line @next/next/no-img-element */}
-                    <img
-                      src={myProofToday.photoDataUrl}
-                      alt="Submitted cleaning output photo"
-                      className="max-h-64 w-full rounded-xl border border-[var(--border-subtle)] object-cover"
-                    />
-                    {myProofToday.note ? (
-                      <p className="text-xs text-[var(--text-secondary)]">
-                        Tala: {myProofToday.note}
-                      </p>
-                    ) : null}
-                  </div>
-                ) : (
-                  <div className="space-y-2.5">
-                    <p className="text-xs font-bold tracking-wider text-[var(--text-muted)] uppercase">
-                      Output ng paglilinis (Picture)
-                    </p>
-
-                    <label className="ashai-tap-target inline-flex w-full cursor-pointer items-center justify-center gap-2 rounded-xl bg-[var(--accent-teal)] px-4 py-2.5 text-xs font-extrabold tracking-wide text-[var(--accent-teal-ink)] uppercase transition hover:bg-[var(--accent-teal-hover)]">
-                      <Camera className="size-4" aria-hidden="true" />
-                      <span>Take a picture</span>
-                      <input
-                        type="file"
-                        accept="image/*"
-                        capture="environment"
-                        onChange={handleCleaningPhotoSelect}
-                        className="sr-only"
-                      />
-                    </label>
-
-                    {photoError ? (
-                      <p
-                        role="alert"
-                        className="text-xs font-semibold text-[var(--accent-danger)]"
-                      >
-                        {photoError}
-                      </p>
-                    ) : null}
-                  </div>
-                )}
-              </div>
-            ) : (
-              <div className="flex items-center justify-between gap-3 rounded-xl border border-[var(--border-subtle)] bg-[var(--bg-card-inner)] px-3.5 py-2.5 text-xs text-[var(--text-muted)]">
-                <span>
-                  Abiso sa paglilinis:{" "}
-                  <strong className="text-[var(--text-primary)]">4:30 PM</strong>
-                </span>
-              </div>
-            )}
-          </div>
-        )}
-      </section>
+        </section>
+      ) : null}
 
       {/* ORAS KO Summary Card */}
       <Link

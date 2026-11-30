@@ -16,6 +16,9 @@ export default function OrasPage() {
     saveWorkdayAccomplishment,
     addLead,
     removeLead,
+    triggerCleaningReminder430,
+    submitCleaningProof,
+    clearCleaningProof,
   } = useInternApp();
 
   const summary = summarizeWorklogs({
@@ -39,10 +42,15 @@ export default function OrasPage() {
         </Link>
       </div>
 
-      {/* Today's Assigned Cleaners (Desktop View) */}
+      {/* Today's Assigned Cleaners (Desktop View — shown only after Time In) */}
       <TodayCleanersCard
+        timedIn={state.timedIn}
         roster={state.cleaningRoster}
+        cleaningDuty={state.cleaningDuty}
         currentAccountId={state.accountId}
+        onTriggerReminder430={triggerCleaningReminder430}
+        onSubmitProof={submitCleaningProof}
+        onClearProof={clearCleaningProof}
         className="hidden md:block"
       />
 

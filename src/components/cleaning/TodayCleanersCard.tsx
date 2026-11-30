@@ -1,24 +1,105 @@
 "use client";
 
-import { CheckCircle2, Sparkles } from "lucide-react";
+import { useEffect, useState } from "react";
+import {
+  BellRing,
+  Camera,
+  CheckCircle2,
+  Sparkles,
+  Trash2,
+} from "lucide-react";
 import { getTodayCleaners } from "@/lib/cleaningRoster";
-import type { SharedCleaningRosterState } from "@/types/intern";
+import type {
+  CleaningDutyState,
+  SharedCleaningRosterState,
+} from "@/types/intern";
+
+function isAtOrPast430Pm(): boolean {
+  const now = new Date();
+  return now.getHours() > 16 || (now.getHours() === 16 && now.getMinutes() >= 30);
+}
 
 interface TodayCleanersCardProps {
+  timedIn: boolean;
   roster: SharedCleaningRosterState;
+  cleaningDuty: CleaningDutyState;
   currentAccountId: string;
+  onTriggerReminder430: (active: boolean) => void;
+  onSubmitProof: (
+    photoDataUrl: string,
+    photoFileName: string,
+    note: string
+  ) => void;
+  onClearProof: () => void;
   className?: string;
 }
 
 export function TodayCleanersCard({
+  timedIn,
   roster,
+  cleaningDuty,
   currentAccountId,
+  onTriggerReminder430,
+  onSubmitProof,
+  onClearProof,
   className = "",
 }: TodayCleanersCardProps) {
+  const [photoError, setPhotoError] = useState<string | null>(null);
+
   const cleaners = getTodayCleaners(roster);
+  const isAssignedToMeToday = roster.assignedAccountIds.includes(
+    currentAccountId
+  );
+  const myProofToday = roster.completedTodayByAccount[currentAccountId];
+
+  // Automatically trigger the 4:30 PM notification ONLY for timed-in interns assigned today
+  useEffect(() => {
+    if (!timedIn || !isAssignedToMeToday) return;
+    const checkTime = () => {
+      if (isAtOrPast430Pm() && !cleaningDuty.reminderTriggeredAt430) {
+        onTriggerReminder430(true);
+      }
+    };
+    checkTime();
+    const intervalId = window.setInterval(checkTime, 30_000);
+    return () => window.clearInterval(intervalId);
+  }, [
+    timedIn,
+    isAssignedToMeToday,
+    cleaningDuty.reminderTriggeredAt430,
+    onTriggerReminder430,
+  ]);
+
+  // Only reveal today's cleaners right after the intern has timed in
+  if (!timedIn) {
+    return null;
+  }
+
+  const showNotifAndCamera =
+    isAssignedToMeToday &&
+    (cleaningDuty.reminderTriggeredAt430 || Boolean(myProofToday));
+
+  const handlePhotoSelect = (e: React.ChangeEvent<HTMLInputElement>) => {
+    const file = e.target.files?.[0];
+    if (!file) return;
+    if (!file.type.startsWith("image/")) {
+      setPhotoError("Pumili lamang ng image file (JPG, PNG, o WebP).");
+      return;
+    }
+    setPhotoError(null);
+    const reader = new FileReader();
+    reader.onload = () => {
+      if (typeof reader.result === "string") {
+        onSubmitProof(reader.result, file.name || "cleaning-output.jpg", "");
+      }
+    };
+    reader.readAsDataURL(file);
+    e.target.value = "";
+  };
 
   return (
     <section
+      id="paglilinis"
       aria-labelledby="today-cleaners-heading"
       className={`ashai-card rounded-2xl border border-[var(--border-subtle)] bg-[var(--bg-card)] px-4 py-3 ${className}`}
     >
@@ -35,9 +116,16 @@ export function TodayCleanersCard({
             Nakatakdang cleaners ngayon
           </h2>
         </div>
-        <span className="text-[0.68rem] font-medium text-[var(--text-muted)]">
-          4:30 PM
-        </span>
+
+        {isAssignedToMeToday ? (
+          <button
+            type="button"
+            onClick={() => onTriggerReminder430(!showNotifAndCamera)}
+            className="min-h-7 rounded-lg border border-[var(--border-control)] bg-[var(--bg-card-inner)] px-2 py-0.5 text-[0.68rem] font-semibold text-[var(--text-secondary)] transition hover:border-[var(--accent-teal)] hover:text-[var(--text-primary)]"
+          >
+            {showNotifAndCamera ? "Itago notif" : "Preview cleaning notif"}
+          </button>
+        ) : null}
       </div>
 
       {cleaners.length === 0 ? (
@@ -86,6 +174,78 @@ export function TodayCleanersCard({
           })}
         </ul>
       )}
+
+      {/* 4:30 PM Notification + Take a Picture Verification (only when triggered at 4:30 PM or previewed) */}
+      {showNotifAndCamera ? (
+        <div className="mt-3 space-y-3 rounded-xl border border-[var(--border-amber)] bg-[var(--bg-card-inner)] p-3.5">
+          <div
+            role="status"
+            className="flex items-start gap-2.5 rounded-xl border border-[var(--border-amber)] bg-[var(--accent-amber-soft)] p-2.5"
+          >
+            <BellRing
+              className="mt-0.5 size-4 shrink-0 text-[var(--accent-amber)]"
+              aria-hidden="true"
+            />
+            <div className="min-w-0">
+              <p className="text-xs font-extrabold text-[var(--accent-amber)]">
+                Simulan na maglinis
+              </p>
+              <p className="mt-0.5 text-[0.72rem] leading-relaxed text-[var(--text-secondary)]">
+                Pagkatapos maglinis, kumuha ng picture para ma-check kung
+                nakapaglinis na.
+              </p>
+            </div>
+          </div>
+
+          {myProofToday ? (
+            <div className="space-y-2.5 rounded-xl border border-[var(--border-teal)] bg-[var(--bg-card)] p-3">
+              <div className="flex flex-wrap items-center justify-between gap-2">
+                <span className="inline-flex items-center gap-1.5 text-xs font-bold text-[var(--accent-teal)]">
+                  <CheckCircle2 className="size-4" aria-hidden="true" />
+                  Tapos na maglinis · {myProofToday.completedAtLabel}
+                </span>
+                <button
+                  type="button"
+                  onClick={onClearProof}
+                  className="inline-flex min-h-8 items-center gap-1 rounded-lg border border-[var(--border-control)] px-2.5 py-1 text-xs font-semibold text-[var(--text-secondary)] hover:bg-[var(--bg-card-hover)] hover:text-[var(--text-primary)]"
+                >
+                  <Trash2 className="size-3.5" aria-hidden="true" />
+                  Palitan
+                </button>
+              </div>
+              {/* eslint-disable-next-line @next/next/no-img-element */}
+              <img
+                src={myProofToday.photoDataUrl}
+                alt="Submitted cleaning output photo"
+                className="max-h-56 w-full rounded-lg border border-[var(--border-subtle)] object-cover"
+              />
+            </div>
+          ) : (
+            <div className="space-y-2">
+              <label className="ashai-tap-target inline-flex w-full cursor-pointer items-center justify-center gap-2 rounded-xl bg-[var(--accent-teal)] px-4 py-2.5 text-xs font-extrabold tracking-wide text-[var(--accent-teal-ink)] uppercase transition hover:bg-[var(--accent-teal-hover)]">
+                <Camera className="size-4" aria-hidden="true" />
+                <span>Take a picture</span>
+                <input
+                  type="file"
+                  accept="image/*"
+                  capture="environment"
+                  onChange={handlePhotoSelect}
+                  className="sr-only"
+                />
+              </label>
+
+              {photoError ? (
+                <p
+                  role="alert"
+                  className="text-xs font-semibold text-[var(--accent-danger)]"
+                >
+                  {photoError}
+                </p>
+              ) : null}
+            </div>
+          )}
+        </div>
+      ) : null}
     </section>
   );
 }
