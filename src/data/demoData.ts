@@ -80,9 +80,9 @@ export const CLEANERS_PER_DAY = 3;
 
 export const INITIAL_CLEANING_ROSTER: SharedCleaningRosterState = {
   dayNumber: 1,
-  lastCalendarDate: "2026-11-26",
-  timedInTodayAccountIds: ["acc-jericho"],
-  assignedAccountIds: ["acc-jericho"],
+  lastCalendarDate: "2026-11-30",
+  timedInTodayAccountIds: ["acc-jericho", "acc-franz", "acc-jeffry"],
+  assignedAccountIds: ["acc-jericho", "acc-franz", "acc-jeffry"],
   completedTodayByAccount: {},
   totalCleaningsByAccount: {
     "acc-jericho": 0,

@@ -15,6 +15,7 @@ import {
   Trash2,
 } from "lucide-react";
 import { AccessibleModal } from "@/components/AccessibleModal";
+import { TodayCleanersCard } from "@/components/cleaning/TodayCleanersCard";
 import { useInternApp } from "@/context/InternAppContext";
 import { getUnreturnedItemsForAccount } from "@/lib/inventoryStore";
 import { summarizeWorklogs } from "@/lib/worklogSummary";
@@ -216,6 +217,13 @@ function DashboardContent() {
           </button>
         </div>
       )}
+
+      {/* Today's Assigned Cleaners (Mobile Home View) */}
+      <TodayCleanersCard
+        roster={state.cleaningRoster}
+        currentAccountId={state.accountId}
+        className="md:hidden"
+      />
 
       {/* ANG TRABAHO MO · PAGLILINIS */}
       <section

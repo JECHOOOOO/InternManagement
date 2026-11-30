@@ -2,6 +2,7 @@
 
 import Link from "next/link";
 import { Utensils } from "lucide-react";
+import { TodayCleanersCard } from "@/components/cleaning/TodayCleanersCard";
 import { DailyReportsPanel } from "@/components/oras/DailyReportsPanel";
 import { QuickLeadsCard } from "@/components/oras/QuickLeadsCard";
 import { ShiftControlCard } from "@/components/oras/ShiftControlCard";
@@ -37,6 +38,13 @@ export default function OrasPage() {
           Open my leads
         </Link>
       </div>
+
+      {/* Today's Assigned Cleaners (Desktop View) */}
+      <TodayCleanersCard
+        roster={state.cleaningRoster}
+        currentAccountId={state.accountId}
+        className="hidden md:block"
+      />
 
       {/* Row 1: ORAS KO (Left) + ANO ANG GAGAWIN MO NGAYON (Right) */}
       <div className="grid grid-cols-1 gap-4 lg:grid-cols-2 lg:items-start">

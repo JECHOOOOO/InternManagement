@@ -15,6 +15,31 @@ import type {
  * 2-2-2 before any 3, etc.), gated on actual Time-In with photo.
  */
 
+export interface TodayCleanerEntry {
+  id: string;
+  name: string;
+  initials: string;
+  done: boolean;
+}
+
+/**
+ * Public view of today's assigned cleaners only.
+ * Intentionally excludes rotation counts, 1-1-1/2-2-2 tiers, and future schedules.
+ */
+export function getTodayCleaners(
+  roster: SharedCleaningRosterState
+): TodayCleanerEntry[] {
+  return roster.assignedAccountIds.map((accountId) => {
+    const account = DEMO_ACCOUNTS.find((acc) => acc.id === accountId);
+    return {
+      id: accountId,
+      name: account?.profile.fullName ?? accountId,
+      initials: account?.profile.initials ?? "IN",
+      done: Boolean(roster.completedTodayByAccount[accountId]),
+    };
+  });
+}
+
 export function areAllAssignedDone(roster: SharedCleaningRosterState): boolean {
   return (
     roster.assignedAccountIds.length > 0 &&
