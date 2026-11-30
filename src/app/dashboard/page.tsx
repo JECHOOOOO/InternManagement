@@ -10,11 +10,13 @@ import {
   Clock,
   FilePenLine,
   MessageSquare,
+  QrCode,
   Sticker,
   Trash2,
 } from "lucide-react";
 import { AccessibleModal } from "@/components/AccessibleModal";
 import { useInternApp } from "@/context/InternAppContext";
+import { getUnreturnedItemsForAccount } from "@/lib/inventoryStore";
 import { summarizeWorklogs } from "@/lib/worklogSummary";
 
 function isAtOrPast430Pm(): boolean {
@@ -107,6 +109,12 @@ function DashboardContent() {
         .filter((job) => !job.done)
         .reduce((sum, job) => sum + job.quantity, 0),
     [state.labelJobs]
+  );
+
+  const myUnreturnedInventoryCount = useMemo(
+    () =>
+      getUnreturnedItemsForAccount(state.inventory, state.accountId).length,
+    [state.inventory, state.accountId]
   );
 
   const worklogSummary = useMemo(
@@ -434,7 +442,7 @@ function DashboardContent() {
         <button
           type="button"
           onClick={() => setChatOpen(true)}
-          className="ashai-card col-span-2 rounded-2xl border border-[var(--border-subtle)] bg-[var(--bg-card)] p-4 text-left transition hover:bg-[var(--bg-card-hover)] sm:col-span-1"
+          className="ashai-card rounded-2xl border border-[var(--border-subtle)] bg-[var(--bg-card)] p-4 text-left transition hover:bg-[var(--bg-card-hover)]"
         >
           <MessageSquare
             className="size-5 text-[var(--text-secondary)]"
@@ -447,6 +455,28 @@ function DashboardContent() {
             sa opisina
           </span>
         </button>
+
+        <Link
+          href="/inventory"
+          className={`ashai-card rounded-2xl border bg-[var(--bg-card)] p-4 transition hover:bg-[var(--bg-card-hover)] ${
+            myUnreturnedInventoryCount > 0
+              ? "border-t-2 border-t-[var(--accent-amber)] border-x-[var(--border-subtle)] border-b-[var(--border-subtle)]"
+              : "border-[var(--border-subtle)]"
+          }`}
+        >
+          <QrCode
+            className="size-5 text-[var(--accent-teal)]"
+            aria-hidden="true"
+          />
+          <span className="mt-3 block text-base font-bold text-[var(--text-primary)]">
+            Inventory
+          </span>
+          <span className="mt-0.5 block text-sm text-[var(--text-muted)]">
+            {myUnreturnedInventoryCount > 0
+              ? `${myUnreturnedInventoryCount} hiram · ibalik 4:45 PM`
+              : "Scan QR & pic"}
+          </span>
+        </Link>
       </section>
 
       {/* TRABAHO KO - Labels Card */}

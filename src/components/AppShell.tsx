@@ -102,6 +102,7 @@ export function AppShell({ children }: { children: ReactNode }) {
 
   const activeHref = useMemo<NavRoute>(() => {
     if (pathname === "/") return "/dashboard";
+    if (pathname.startsWith("/inventory")) return "/inventory";
     const found = MOBILE_NAV_ITEMS.find((item) =>
       item.matchPrefixes.some((p) => p !== "/" && pathname.startsWith(p))
     );
@@ -110,13 +111,22 @@ export function AppShell({ children }: { children: ReactNode }) {
 
   const searchResults = useMemo(() => {
     const q = searchQuery.trim().toLowerCase();
-    const pages = MOBILE_NAV_ITEMS.map((n) => ({
-      id: `page-${n.href}`,
-      group: "Screens",
-      title: n.label,
-      subtitle: n.href,
-      href: n.href,
-    }));
+    const pages = [
+      ...MOBILE_NAV_ITEMS.map((n) => ({
+        id: `page-${n.href}`,
+        group: "Screens",
+        title: n.label,
+        subtitle: n.href,
+        href: n.href,
+      })),
+      {
+        id: "page-inventory",
+        group: "Screens",
+        title: "Inventory Checking (QR + Storage Picture)",
+        subtitle: "/inventory · Durabox sliding storages",
+        href: "/inventory",
+      },
+    ];
 
     const tasks = [
       {

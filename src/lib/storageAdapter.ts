@@ -6,10 +6,15 @@ import {
   INITIAL_DEMO_STATE,
 } from "@/data/demoData";
 import { normalizeRoster } from "@/lib/cleaningRoster";
+import {
+  INITIAL_INVENTORY_STATE,
+  normalizeInventoryState,
+} from "@/lib/inventoryStore";
 import type {
   DemoAppState,
   DemoAuthAccount,
   SharedCleaningRosterState,
+  SharedInventoryState,
 } from "@/types/intern";
 
 /**
@@ -20,6 +25,7 @@ import type {
 export const SESSION_KEY = "ashai-intern-session-v7";
 export const ACCOUNT_KEY_PREFIX = "ashai-intern-account-v8:";
 export const ROSTER_KEY = "ashai-intern-cleaning-roster-v7";
+export const INVENTORY_KEY = "ashai-intern-inventory-v1";
 export const THEME_KEY = "ashai-theme-v1";
 
 export type AppTheme = "dark" | "light";
@@ -34,8 +40,21 @@ export function isManagedStorageKey(key: string | null): boolean {
   return (
     key === SESSION_KEY ||
     key === ROSTER_KEY ||
+    key === INVENTORY_KEY ||
     Boolean(key && key.startsWith(ACCOUNT_KEY_PREFIX))
   );
+}
+
+export function readSharedInventory(): SharedInventoryState {
+  if (typeof window === "undefined") return INITIAL_INVENTORY_STATE;
+  try {
+    const raw = window.localStorage.getItem(INVENTORY_KEY);
+    return raw
+      ? normalizeInventoryState(JSON.parse(raw) as Partial<SharedInventoryState>)
+      : normalizeInventoryState();
+  } catch {
+    return normalizeInventoryState();
+  }
 }
 
 export function readSharedRoster(): SharedCleaningRosterState {
@@ -73,6 +92,7 @@ function mergeAccountState(
       ...(parsed.cleaningDuty ?? {}),
     },
     cleaningRoster: readSharedRoster(),
+    inventory: readSharedInventory(),
     workdays:
       Array.isArray(parsed.workdays) && parsed.workdays.length > 0
         ? parsed.workdays
@@ -105,11 +125,13 @@ export function readAccountState(
       : {
           ...createInitialStateForAccount(account, signedIn),
           cleaningRoster: readSharedRoster(),
+          inventory: readSharedInventory(),
         };
   } catch {
     return {
       ...createInitialStateForAccount(account, signedIn),
       cleaningRoster: readSharedRoster(),
+      inventory: readSharedInventory(),
     };
   }
 }
@@ -122,6 +144,7 @@ export function readActiveSessionState(): DemoAppState {
       return {
         ...INITIAL_DEMO_STATE,
         cleaningRoster: readSharedRoster(),
+        inventory: readSharedInventory(),
       };
     }
     const account = DEMO_ACCOUNTS.find((acc) => acc.id === activeAccountId);
@@ -129,6 +152,7 @@ export function readActiveSessionState(): DemoAppState {
       return {
         ...INITIAL_DEMO_STATE,
         cleaningRoster: readSharedRoster(),
+        inventory: readSharedInventory(),
       };
     }
     return readAccountState(account.id, true);
@@ -141,6 +165,7 @@ export function writeAppState(next: DemoAppState): void {
   if (typeof window === "undefined") return;
   try {
     window.localStorage.setItem(ROSTER_KEY, JSON.stringify(next.cleaningRoster));
+    window.localStorage.setItem(INVENTORY_KEY, JSON.stringify(next.inventory));
     if (next.signedIn) {
       window.localStorage.setItem(SESSION_KEY, next.accountId);
       window.localStorage.setItem(
@@ -172,6 +197,7 @@ export function clearAccountAndRosterStorage(accountId: string): void {
   try {
     window.localStorage.removeItem(`${ACCOUNT_KEY_PREFIX}${accountId}`);
     window.localStorage.removeItem(ROSTER_KEY);
+    window.localStorage.removeItem(INVENTORY_KEY);
   } catch {
     // Ignore storage errors
   }

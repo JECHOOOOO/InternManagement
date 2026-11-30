@@ -38,6 +38,7 @@ const DESKTOP_PRIMARY_LINKS: { href: NavRoute; label: string }[] = [
 ];
 
 const STOCK_BUYING_LINKS = [
+  { href: "/inventory", label: "Inventory Checking" },
   { href: "/more?q=Stock%20Count", label: "Stock Count" },
   { href: "/more?q=Stock%20Count", label: "Stock Count Settings" },
 ];
@@ -357,26 +358,40 @@ export function DesktopSidebar({
                 </button>
                 {stockBuyingOpen ? (
                   <ul className="mt-1.5 space-y-1">
-                    {STOCK_BUYING_LINKS.map((item) => (
-                      <li key={item.label}>
-                        <Link
-                          href={item.href}
-                          className={`flex min-h-10 items-center gap-3 rounded-xl px-3.5 py-1.5 text-[0.95rem] font-semibold transition ${
-                            isLight
-                              ? "text-[#9eb5b0] hover:bg-[#142a26] hover:text-white"
-                              : "text-[#2b3b37] hover:bg-[#cae0da] hover:text-[#07100e]"
-                          }`}
-                        >
-                          <span
-                            aria-hidden="true"
-                            className={`size-1.5 shrink-0 rounded-full ${
-                              isLight ? "bg-[#45635d]" : "bg-[#a3bab4]"
+                    {STOCK_BUYING_LINKS.map((item) => {
+                      const isActive = activeHref === item.href;
+                      return (
+                        <li key={item.label}>
+                          <Link
+                            href={item.href}
+                            aria-current={isActive ? "page" : undefined}
+                            className={`flex min-h-10 items-center gap-3 rounded-xl px-3.5 py-1.5 text-[0.95rem] transition ${
+                              isActive
+                                ? isLight
+                                  ? "bg-[#17322d] font-bold text-[#f4faf9]"
+                                  : "bg-[#c1d6d0] font-bold text-[#07100e]"
+                                : isLight
+                                  ? "font-semibold text-[#9eb5b0] hover:bg-[#142a26] hover:text-white"
+                                  : "font-semibold text-[#2b3b37] hover:bg-[#cae0da] hover:text-[#07100e]"
                             }`}
-                          />
-                          <span className="truncate">{item.label}</span>
-                        </Link>
-                      </li>
-                    ))}
+                          >
+                            <span
+                              aria-hidden="true"
+                              className={`size-1.5 shrink-0 rounded-full ${
+                                isActive
+                                  ? isLight
+                                    ? "bg-[#4dc4b2]"
+                                    : "bg-[#0e7c6b]"
+                                  : isLight
+                                    ? "bg-[#45635d]"
+                                    : "bg-[#a3bab4]"
+                              }`}
+                            />
+                            <span className="truncate">{item.label}</span>
+                          </Link>
+                        </li>
+                      );
+                    })}
                   </ul>
                 ) : null}
               </div>

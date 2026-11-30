@@ -1,3 +1,4 @@
+import { INITIAL_INVENTORY_STATE } from "@/lib/inventoryStore";
 import type {
   CleaningDutyState,
   ClientLead,
@@ -598,6 +599,15 @@ export function createInitialStateForAccount(
     requests: [],
     leads: [],
     labelJobs: INITIAL_LABEL_JOBS.map((job) => ({ ...job })),
+    inventory: {
+      ...INITIAL_INVENTORY_STATE,
+      drawers: INITIAL_INVENTORY_STATE.drawers.map((d) => ({
+        ...d,
+        items: [...d.items],
+      })),
+      records: [],
+      adminNotifications: [],
+    },
   };
 }
 

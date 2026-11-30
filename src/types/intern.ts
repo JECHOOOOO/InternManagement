@@ -1,4 +1,10 @@
-export type NavRoute = "/dashboard" | "/oras" | "/me/leads" | "/request" | "/more";
+export type NavRoute =
+  | "/dashboard"
+  | "/oras"
+  | "/me/leads"
+  | "/request"
+  | "/more"
+  | "/inventory";
 
 export type WorkAreaOption =
   | "IT"
@@ -135,6 +141,85 @@ export interface DemoAuthAccount {
   initialCleaningAssigned: boolean;
 }
 
+export interface StorageDrawer {
+  id: string;
+  storageName: string;
+  drawerLabel: string;
+  qrCode: string;
+  items: string[];
+}
+
+export interface InventoryBorrowRecord {
+  id: string;
+  drawerId: string;
+  storageName: string;
+  drawerLabel: string;
+  qrCode: string;
+  itemName: string;
+  borrowerAccountId: string;
+  borrowerName: string;
+  borrowedAtLabel: string;
+  photoDataUrl: string;
+  status: "borrowed" | "returned";
+  returnedAtLabel?: string;
+  returnPhotoDataUrl?: string;
+}
+
+export interface InventoryAdminNotif {
+  id: string;
+  type: "checkout" | "return" | "reminder";
+  message: string;
+  timeLabel: string;
+  qrCode: string;
+  photoDataUrl?: string;
+}
+
+export interface SharedInventoryState {
+  drawers: StorageDrawer[];
+  records: InventoryBorrowRecord[];
+  adminNotifications: InventoryAdminNotif[];
+  reminderTriggeredAt445: boolean;
+}
+
+export interface StorageDrawer {
+  id: string;
+  storageName: string;
+  drawerLabel: string;
+  qrCode: string;
+  items: string[];
+}
+
+export interface InventoryBorrowRecord {
+  id: string;
+  drawerId: string;
+  storageName: string;
+  drawerLabel: string;
+  qrCode: string;
+  itemName: string;
+  borrowerAccountId: string;
+  borrowerName: string;
+  borrowedAtLabel: string;
+  photoDataUrl: string;
+  status: "borrowed" | "returned";
+  returnedAtLabel?: string;
+}
+
+export interface InventoryAdminNotif {
+  id: string;
+  type: "checkout" | "return" | "reminder";
+  message: string;
+  timeLabel: string;
+  qrCode: string;
+  photoDataUrl?: string;
+}
+
+export interface SharedInventoryState {
+  drawers: StorageDrawer[];
+  records: InventoryBorrowRecord[];
+  adminNotifications: InventoryAdminNotif[];
+  reminderTriggeredAt445: boolean;
+}
+
 export interface DemoAppState {
   signedIn: boolean;
   accountId: string;
@@ -153,4 +238,5 @@ export interface DemoAppState {
   profile: InternProfile;
   cleaningDuty: CleaningDutyState;
   cleaningRoster: SharedCleaningRosterState;
+  inventory: SharedInventoryState;
 }

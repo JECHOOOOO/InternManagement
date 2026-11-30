@@ -24,6 +24,10 @@ import {
   rollRosterToNextDay,
 } from "@/lib/cleaningRoster";
 import {
+  checkoutInventoryItem,
+  returnInventoryItemByQr,
+} from "@/lib/inventoryStore";
+import {
   clearAccountAndRosterStorage,
   findAccountById,
   isManagedStorageKey,
@@ -162,6 +166,17 @@ interface InternAppContextValue {
   ) => void;
   clearCleaningProof: () => void;
   advanceCleaningDay: () => { ok: boolean; reason?: string };
+  checkoutInventory: (
+    drawerId: string,
+    itemName: string,
+    photoDataUrl: string
+  ) => void;
+  returnInventoryByQr: (
+    qrCode: string,
+    returnPhotoDataUrl: string,
+    recordId?: string
+  ) => { ok: boolean; error?: string };
+  triggerInventoryReminder445: (active: boolean) => void;
   updateAvatarDataUrl: (dataUrl: string | undefined) => void;
   signInWithCredentials: (
     username: string,
@@ -507,6 +522,90 @@ export function InternAppProvider({ children }: { children: ReactNode }) {
     return { ok: true };
   }, [announce]);
 
+  const checkoutInventory = useCallback(
+    (drawerId: string, itemName: string, photoDataUrl: string) => {
+      const timeLabel = formatCurrentTimeLabel();
+      updateStore((prev) => ({
+        ...prev,
+        inventory: checkoutInventoryItem(prev.inventory, {
+          drawerId,
+          itemName,
+          borrowerAccountId: prev.accountId,
+          borrowerName: prev.profile.fullName,
+          photoDataUrl,
+          timeLabel,
+        }),
+      }));
+      announce(
+        `Na-notify ang Ash-Ai Admin: kinuha ang ${itemName.trim()} (${timeLabel}).`
+      );
+    },
+    [announce]
+  );
+
+  const returnInventoryByQr = useCallback(
+    (
+      qrCode: string,
+      returnPhotoDataUrl: string,
+      recordId?: string
+    ): { ok: boolean; error?: string } => {
+      const current = readSnapshot();
+      const timeLabel = formatCurrentTimeLabel();
+      const result = returnInventoryItemByQr(current.inventory, {
+        qrCode,
+        recordId,
+        returnedByName: current.profile.fullName,
+        returnPhotoDataUrl,
+        timeLabel,
+      });
+
+      if (!result.ok) {
+        return { ok: false, error: result.error };
+      }
+
+      emitChange({
+        ...current,
+        inventory: result.nextState,
+      });
+      announce(
+        `Naibalik na ang ${result.returnedRecord?.itemName ?? "item"} (QR + storage photo verified).`
+      );
+      return { ok: true };
+    },
+    [announce]
+  );
+
+  const triggerInventoryReminder445 = useCallback(
+    (active: boolean) => {
+      updateStore((prev) => ({
+        ...prev,
+        inventory: {
+          ...prev.inventory,
+          reminderTriggeredAt445: active,
+        },
+      }));
+      if (active) {
+        if (
+          typeof window !== "undefined" &&
+          "Notification" in window &&
+          Notification.permission === "granted"
+        ) {
+          try {
+            new Notification("4:45 PM — Ibalik ang hiniram na item", {
+              body: "May item ka pang hindi naibabalik sa storage. I-scan ang QR code at mag-picture ng storage kapag ibinalik na.",
+            });
+          } catch {
+            // Ignore browser notification errors
+          }
+        }
+        announce("4:45 PM Notif: May item ka pang hindi naibabalik sa storage!");
+      } else {
+        announce("4:45 PM inventory reminder preview closed.");
+      }
+    },
+    [announce]
+  );
+
   const updateAvatarDataUrl = useCallback(
     (dataUrl: string | undefined) => {
       updateStore((prev) => ({
@@ -588,6 +687,9 @@ export function InternAppProvider({ children }: { children: ReactNode }) {
       submitCleaningProof,
       clearCleaningProof,
       advanceCleaningDay,
+      checkoutInventory,
+      returnInventoryByQr,
+      triggerInventoryReminder445,
       updateAvatarDataUrl,
       signInWithCredentials,
       signOut,
@@ -617,6 +719,9 @@ export function InternAppProvider({ children }: { children: ReactNode }) {
       submitCleaningProof,
       clearCleaningProof,
       advanceCleaningDay,
+      checkoutInventory,
+      returnInventoryByQr,
+      triggerInventoryReminder445,
       updateAvatarDataUrl,
       signInWithCredentials,
       signOut,
