@@ -22,6 +22,7 @@ import { AccessibleModal } from "@/components/AccessibleModal";
 import { LabelsPanel } from "@/components/inventory/LabelsPanel";
 import { LiveQrScanner } from "@/components/inventory/LiveQrScanner";
 import { QrCodeGraphic } from "@/components/inventory/QrCodeGraphic";
+import { StockCountPanel } from "@/components/inventory/StockCountPanel";
 import { useInternApp } from "@/context/InternAppContext";
 import {
   getActiveBorrowForItem,
@@ -52,22 +53,23 @@ type ActiveSelection =
       matchedItemCode?: string;
     };
 
+type CountLabelsTab = "stock-count" | "labels" | "locations" | "scanner";
+
 function StockCountContent({
   initialTab,
 }: {
-  initialTab: "locations" | "scanner" | "labels";
+  initialTab: CountLabelsTab;
 }) {
   const {
     state,
+    announce,
     checkoutInventory,
     returnInventoryByQr,
     triggerInventoryReminder445,
     sendUnreportedInventoryEmail,
   } = useInternApp();
 
-  const [activeTab, setActiveTab] = useState<
-    "locations" | "scanner" | "labels"
-  >(initialTab);
+  const [activeTab, setActiveTab] = useState<CountLabelsTab>(initialTab);
   const [activeCategory, setActiveCategory] = useState<string>("office");
   const [selection, setSelection] = useState<ActiveSelection>({
     kind: "section",
@@ -469,29 +471,38 @@ function StockCountContent({
           Count &amp; Labels
         </p>
         <h1 className="mt-0.5 text-[1.75rem] font-extrabold leading-tight tracking-tight text-[var(--text-primary)]">
-          {activeTab === "scanner"
-            ? "Scanner"
-            : activeTab === "labels"
-              ? "Labels"
-              : "Locations"}
+          {activeTab === "stock-count"
+            ? "Stock Count"
+            : activeTab === "scanner"
+              ? "Scanner"
+              : activeTab === "labels"
+                ? "Labels"
+                : "Locations"}
         </h1>
         <p className="mt-1 text-xs text-[var(--text-muted)]">
-          {activeTab === "scanner"
-            ? "Scan a shelf label to see what is on it, or an item sticker to see where it is."
-            : activeTab === "labels"
-              ? "QR labels for stock: materials, rolls, paint, screens and locations."
-              : "Pick a shelf, locker or table to see what is in it — no scan needed."}
+          {activeTab === "stock-count"
+            ? "Factory floor physical count — walang presyo, walang PO."
+            : activeTab === "scanner"
+              ? "Scan a shelf label to see what is on it, or an item sticker to see where it is."
+              : activeTab === "labels"
+                ? "QR labels for stock: materials, rolls, paint, screens and locations."
+                : "Pick a shelf, locker or table to see what is in it — no scan needed."}
         </p>
       </div>
 
       {/* Mobile Pill Bar matching Screenshot 1 (Stock Count | Labels | Locations | Scanner) */}
       <div className="flex flex-wrap items-center gap-2 lg:hidden">
-        <Link
-          href="/more?q=Stock%20Count"
-          className="rounded-full border border-[var(--border-subtle)] bg-[var(--bg-card)] px-3.5 py-1.5 text-xs font-bold text-[var(--text-primary)]"
+        <button
+          type="button"
+          onClick={() => setActiveTab("stock-count")}
+          className={`rounded-full border px-3.5 py-1.5 text-xs font-bold transition ${
+            activeTab === "stock-count"
+              ? "border-[var(--text-primary)] bg-[var(--text-primary)] text-[var(--bg-card)]"
+              : "border-[var(--border-subtle)] bg-[var(--bg-card)] text-[var(--text-primary)]"
+          }`}
         >
           Stock Count
-        </Link>
+        </button>
         <button
           type="button"
           onClick={() => setActiveTab("labels")}
@@ -582,12 +593,18 @@ function StockCountContent({
             Count &amp; Labels
           </p>
 
-          <Link
-            href="/more?q=Stock%20Count"
-            className="rounded-xl px-3 py-2 text-xs font-medium text-[var(--text-secondary)] transition hover:bg-[var(--bg-card)] hover:text-[var(--text-primary)]"
+          <button
+            type="button"
+            onClick={() => setActiveTab("stock-count")}
+            aria-current={activeTab === "stock-count" ? "page" : undefined}
+            className={`rounded-xl px-3 py-2 text-left text-xs transition ${
+              activeTab === "stock-count"
+                ? "bg-[var(--accent-teal-soft)] font-bold text-[var(--accent-teal)]"
+                : "font-medium text-[var(--text-secondary)] hover:bg-[var(--bg-card)] hover:text-[var(--text-primary)]"
+            }`}
           >
             Stock Count
-          </Link>
+          </button>
           <button
             type="button"
             onClick={() => setActiveTab("labels")}
@@ -639,7 +656,12 @@ function StockCountContent({
           </Link>
         </aside>
 
-        {activeTab === "labels" ? (
+        {activeTab === "stock-count" ? (
+          <StockCountPanel
+            counterName={state.profile.fullName}
+            onAnnounce={announce}
+          />
+        ) : activeTab === "labels" ? (
           <LabelsPanel />
         ) : activeTab === "scanner" ? (
           /* SCANNER TAB: Auto-opening Live Camera + Scanned Shelf Result (Matches Screenshots 1-3) */
@@ -1388,12 +1410,14 @@ function StockCountContent({
 function StockCountWithParams() {
   const searchParams = useSearchParams();
   const tabParam = searchParams.get("tab");
-  const initialTab: "locations" | "scanner" | "labels" =
+  const initialTab: CountLabelsTab =
     tabParam === "scanner"
       ? "scanner"
       : tabParam === "labels"
         ? "labels"
-        : "locations";
+        : tabParam === "locations"
+          ? "locations"
+          : "stock-count";
 
   return <StockCountContent key={initialTab} initialTab={initialTab} />;
 }
