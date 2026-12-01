@@ -8,7 +8,6 @@ import {
   AlertCircle,
   Camera,
   Printer,
-  QrCode,
   ScanLine,
   Settings,
 } from "lucide-react";
@@ -159,22 +158,11 @@ function StockCountContent({
 
   const openBorrowForDrawer = (
     drawer: StorageDrawer,
-    presetItemName?: string
+    presetItemName: string = "__other__"
   ) => {
     setBorrowDrawer(drawer);
-    const defaultItem =
-      presetItemName ??
-      drawer.items.find(
-        (item) => !getActiveBorrowForItem(state.inventory, drawer.id, item)
-      ) ??
-      drawer.items[0] ??
-      "__other__";
-    setSelectedItem(
-      drawer.items.includes(defaultItem) ? defaultItem : "__other__"
-    );
-    setCustomItem(
-      drawer.items.includes(defaultItem) ? "" : presetItemName ?? ""
-    );
+    setSelectedItem(presetItemName);
+    setCustomItem("");
     setBorrowPhotoUrl(null);
     setBorrowError(null);
   };
@@ -257,38 +245,13 @@ function StockCountContent({
     panel: ReturnType<typeof resolvePanel>
   ) => (
     <section className="ashai-card space-y-4 rounded-2xl border border-[var(--border-subtle)] bg-[var(--bg-card)] p-5">
-      <div className="flex flex-wrap items-start justify-between gap-2">
-        <div>
-          <h2 className="text-2xl font-extrabold tracking-tight text-[var(--text-primary)]">
-            {panel.heading}
-          </h2>
-          <p className="mt-0.5 text-xs font-medium text-[var(--text-muted)]">
-            {panel.subheading}
-          </p>
-        </div>
-
-        {panel.drawer ? (
-          <div className="flex flex-wrap items-center gap-1.5">
-            <button
-              type="button"
-              onClick={() => setQrPreviewDrawer(panel.drawer)}
-              className="inline-flex min-h-8 items-center gap-1 rounded-lg border border-[var(--border-control)] bg-[var(--bg-card-inner)] px-2.5 py-1 text-[0.7rem] font-semibold text-[var(--text-secondary)] hover:border-[var(--accent-teal)] hover:text-[var(--text-primary)]"
-            >
-              <QrCode className="size-3.5" aria-hidden="true" />
-              <span>QR</span>
-            </button>
-            <button
-              type="button"
-              onClick={() =>
-                panel.drawer && openBorrowForDrawer(panel.drawer)
-              }
-              className="inline-flex min-h-8 items-center gap-1 rounded-lg bg-[var(--accent-teal)] px-3 py-1 text-[0.7rem] font-extrabold text-[var(--accent-teal-ink)] hover:bg-[var(--accent-teal-hover)]"
-            >
-              <Camera className="size-3.5" aria-hidden="true" />
-              <span>Kunin (Pic)</span>
-            </button>
-          </div>
-        ) : null}
+      <div>
+        <h2 className="text-2xl font-extrabold tracking-tight text-[var(--text-primary)]">
+          {panel.heading}
+        </h2>
+        <p className="mt-0.5 text-xs font-medium text-[var(--text-muted)]">
+          {panel.subheading}
+        </p>
       </div>
 
       {/* Office Location Map with Red Pin */}
@@ -327,67 +290,90 @@ function StockCountContent({
           WHAT IS HERE · {panel.totalCount}
         </h3>
 
-        {panel.items.length === 0 ? (
-          <p className="mt-3 rounded-xl border border-[var(--border-subtle)] bg-[var(--bg-card-inner)] px-4 py-4 text-xs text-[var(--text-muted)]">
-            Walang nakalistang item sa compartment na ito.
-          </p>
-        ) : (
-          <ul className="mt-2.5 space-y-2">
-            {panel.items.map((item) => {
-              const activeBorrow = panel.drawer
-                ? getActiveBorrowForItem(
-                    state.inventory,
-                    panel.drawer.id,
-                    item.name
-                  )
-                : undefined;
-              const isHighlighted = panel.matchedItemCode === item.code;
+        <ul className="mt-2.5 space-y-2">
+          {panel.items.map((item) => {
+            const activeBorrow = panel.drawer
+              ? getActiveBorrowForItem(
+                  state.inventory,
+                  panel.drawer.id,
+                  item.name
+                )
+              : undefined;
+            const isHighlighted = panel.matchedItemCode === item.code;
 
-              return (
-                <li key={`${item.code}-${item.name}`}>
-                  <button
-                    type="button"
-                    onClick={() => {
-                      if (activeBorrow) {
-                        openReturnForRecord(activeBorrow);
-                      } else if (panel.drawer) {
-                        openBorrowForDrawer(panel.drawer, item.name);
-                      }
-                    }}
-                    className={`flex w-full items-center justify-between gap-3 rounded-xl border px-3.5 py-2.5 text-left transition hover:border-[var(--border-control)] hover:bg-[var(--bg-card-hover)] ${
-                      isHighlighted
-                        ? "border-[var(--border-teal)] bg-[var(--accent-teal-soft)]"
-                        : "border-[var(--border-subtle)] bg-[var(--bg-card)]"
-                    }`}
-                  >
-                    <div className="flex min-w-0 items-center gap-3.5">
-                      <span className="w-[4.75rem] shrink-0 font-mono text-xs font-bold text-[var(--text-secondary)]">
-                        {item.code}
-                      </span>
-                      <div className="min-w-0">
-                        <p className="text-sm font-bold leading-snug text-[var(--text-primary)]">
-                          {item.name}
-                        </p>
-                        <div className="flex flex-wrap items-center gap-2 text-xs text-[var(--text-muted)]">
-                          <span>{item.locationCode}</span>
-                          {activeBorrow ? (
-                            <span className="rounded-full border border-[var(--border-amber)] bg-[var(--accent-amber-soft)] px-2 py-0.5 text-[0.62rem] font-bold text-[var(--accent-amber)]">
-                              Hiram ni {activeBorrow.borrowerName}
-                            </span>
-                          ) : null}
-                        </div>
+            return (
+              <li key={`${item.code}-${item.name}`}>
+                <button
+                  type="button"
+                  onClick={() => {
+                    if (activeBorrow) {
+                      openReturnForRecord(activeBorrow);
+                    } else if (panel.drawer) {
+                      openBorrowForDrawer(panel.drawer, item.name);
+                    }
+                  }}
+                  className={`flex w-full items-center justify-between gap-3 rounded-xl border px-3.5 py-2.5 text-left transition hover:border-[var(--border-control)] hover:bg-[var(--bg-card-hover)] ${
+                    isHighlighted
+                      ? "border-[var(--border-teal)] bg-[var(--accent-teal-soft)]"
+                      : "border-[var(--border-subtle)] bg-[var(--bg-card)]"
+                  }`}
+                >
+                  <div className="flex min-w-0 items-center gap-3.5">
+                    <span className="w-[4.75rem] shrink-0 font-mono text-xs font-bold text-[var(--text-secondary)]">
+                      {item.code}
+                    </span>
+                    <div className="min-w-0">
+                      <p className="text-sm font-bold leading-snug text-[var(--text-primary)]">
+                        {item.name}
+                      </p>
+                      <div className="flex flex-wrap items-center gap-2 text-xs text-[var(--text-muted)]">
+                        <span>{item.locationCode}</span>
+                        {activeBorrow ? (
+                          <span className="rounded-full border border-[var(--border-amber)] bg-[var(--accent-amber-soft)] px-2 py-0.5 text-[0.62rem] font-bold text-[var(--accent-amber)]">
+                            Hiram ni {activeBorrow.borrowerName}
+                          </span>
+                        ) : null}
                       </div>
                     </div>
+                  </div>
 
-                    <span className="shrink-0 text-xs font-bold text-[var(--text-primary)]">
-                      {item.qtyLabel}
-                    </span>
-                  </button>
-                </li>
-              );
-            })}
-          </ul>
-        )}
+                  <span className="shrink-0 text-xs font-bold text-[var(--text-primary)]">
+                    {item.qtyLabel}
+                  </span>
+                </button>
+              </li>
+            );
+          })}
+
+          {panel.drawer ? (
+            <li>
+              <button
+                type="button"
+                onClick={() =>
+                  panel.drawer && openBorrowForDrawer(panel.drawer, "__other__")
+                }
+                className="flex w-full items-center justify-between gap-3 rounded-xl border border-dashed border-[var(--border-control)] bg-[var(--bg-card-inner)] px-3.5 py-2.5 text-left transition hover:border-[var(--accent-teal)] hover:bg-[var(--bg-card-hover)]"
+              >
+                <div className="flex min-w-0 items-center gap-3.5">
+                  <span className="w-[4.75rem] shrink-0 font-mono text-xs font-bold text-[var(--accent-teal)]">
+                    OTHER
+                  </span>
+                  <div className="min-w-0">
+                    <p className="text-sm font-bold leading-snug text-[var(--text-primary)]">
+                      Others
+                    </p>
+                    <p className="text-xs text-[var(--text-muted)]">
+                      Iba pang item sa {panel.heading}
+                    </p>
+                  </div>
+                </div>
+                <span className="shrink-0 text-xs font-semibold text-[var(--accent-teal)]">
+                  Kunin
+                </span>
+              </button>
+            </li>
+          ) : null}
+        </ul>
 
         <div className="mt-3.5 flex flex-wrap items-center justify-between gap-2 pt-1">
           <button
@@ -725,48 +711,41 @@ function StockCountContent({
         titleId="borrow-modal-title"
         title={
           borrowDrawer
-            ? `Kunin sa ${borrowDrawer.qrCode}`
+            ? selectedItem === "__other__"
+              ? `Kunin sa ${borrowDrawer.qrCode}`
+              : selectedItem
             : "Kunin ang item"
         }
-        subtitle="Piliin ang item at kumuha ng picture ng storage bago kunin — automatic na mano-notify ang Ash-Ai Admin."
+        subtitle={
+          borrowDrawer
+            ? `${borrowDrawer.qrCode} · Kumuha ng picture ng storage bago kunin ang item.`
+            : "Kumuha ng picture ng storage bago kunin ang item."
+        }
       >
         {borrowDrawer ? (
           <form onSubmit={handleConfirmBorrow} className="space-y-4">
-            <div>
-              <label
-                htmlFor="borrow-item-select"
-                className="mb-1.5 block text-xs font-bold text-[var(--text-primary)]"
-              >
-                1. Anong item ang kukunin?
-              </label>
-              <select
-                id="borrow-item-select"
-                value={selectedItem}
-                onChange={(e) => setSelectedItem(e.target.value)}
-                className="ashai-control"
-              >
-                {borrowDrawer.items.map((item) => (
-                  <option key={item} value={item}>
-                    {item}
-                  </option>
-                ))}
-                <option value="__other__">Iba pa (i-type)...</option>
-              </select>
-
-              {selectedItem === "__other__" ? (
+            {selectedItem === "__other__" ? (
+              <div>
+                <label
+                  htmlFor="borrow-custom-item"
+                  className="mb-1.5 block text-xs font-bold text-[var(--text-primary)]"
+                >
+                  Pangalan ng item (Others)
+                </label>
                 <input
+                  id="borrow-custom-item"
                   type="text"
                   value={customItem}
                   onChange={(e) => setCustomItem(e.target.value)}
                   placeholder="Ilagay ang pangalan ng item..."
-                  className="ashai-control mt-2"
+                  className="ashai-control"
                 />
-              ) : null}
-            </div>
+              </div>
+            ) : null}
 
             <div className="space-y-2.5">
               <p className="text-xs font-bold text-[var(--text-primary)]">
-                2. Picture ng storage (bago kunin)
+                Picture ng storage (bago kunin)
               </p>
               <label className="ashai-tap-target inline-flex w-full cursor-pointer items-center justify-center gap-2 rounded-xl bg-[var(--accent-teal)] px-4 py-2.5 text-xs font-extrabold tracking-wide text-[var(--accent-teal-ink)] uppercase transition hover:bg-[var(--accent-teal-hover)]">
                 <Camera className="size-4" aria-hidden="true" />
@@ -825,7 +804,7 @@ function StockCountContent({
                 type="submit"
                 className="ashai-tap-target rounded-xl bg-[var(--accent-teal)] px-4 py-2 text-sm font-extrabold text-[var(--accent-teal-ink)] hover:bg-[var(--accent-teal-hover)]"
               >
-                Confirm &amp; Notify Admin
+                Confirm
               </button>
             </div>
           </form>
