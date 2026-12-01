@@ -88,8 +88,8 @@ export interface CleaningProofRecord {
 export interface SharedCleaningRosterState {
   dayNumber: number;
   lastCalendarDate: string;
-  /** Whether the daily cleaner roster has been locked at 10:00 AM */
-  lockedAt10Am: boolean;
+  /** Whether the daily cleaner roster has been locked at 2:00 PM */
+  lockedAt2Pm: boolean;
   /** Yesterday's assigned cleaner account IDs (used for tie-breaking) */
   previousAssignedAccountIds: string[];
   /** Intern account IDs who have actually timed in (with photo) today */

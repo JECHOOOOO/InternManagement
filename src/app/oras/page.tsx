@@ -16,7 +16,7 @@ export default function OrasPage() {
     saveWorkdayAccomplishment,
     addLead,
     removeLead,
-    simulate10AmLock,
+    simulate2PmLock,
     triggerCleaningReminder430,
     submitCleaningProof,
     clearCleaningProof,
@@ -49,7 +49,7 @@ export default function OrasPage() {
         roster={state.cleaningRoster}
         cleaningDuty={state.cleaningDuty}
         currentAccountId={state.accountId}
-        onSimulate10AmLock={simulate10AmLock}
+        onSimulate2PmLock={simulate2PmLock}
         onTriggerReminder430={triggerCleaningReminder430}
         onSubmitProof={submitCleaningProof}
         onClearProof={clearCleaningProof}

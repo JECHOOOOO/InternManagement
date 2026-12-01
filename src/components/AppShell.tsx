@@ -47,7 +47,7 @@ export function AppShell({ children }: { children: ReactNode }) {
     liveMessage,
     signInWithCredentials,
     signOut,
-    simulate10AmLock,
+    simulate2PmLock,
     triggerCleaningReminder430,
     advanceCleaningDay,
     resetDemoData,
@@ -530,18 +530,18 @@ export function AppShell({ children }: { children: ReactNode }) {
             <button
               type="button"
               onClick={() => {
-                simulate10AmLock();
+                simulate2PmLock();
                 setDemoNoticeOpen(false);
               }}
               className="ashai-tap-target rounded-xl border border-[var(--border-teal)] bg-[var(--accent-teal-soft)] px-4 py-2 text-sm font-semibold text-[var(--accent-teal)] hover:bg-[rgba(77,196,178,0.22)]"
             >
-              Simulate 10:00 AM
+              Simulate 2:00 PM
             </button>
             <button
               type="button"
               onClick={() => {
-                if (!state.cleaningRoster.lockedAt10Am) {
-                  simulate10AmLock();
+                if (!state.cleaningRoster.lockedAt2Pm) {
+                  simulate2PmLock();
                 }
                 triggerCleaningReminder430(true);
                 setDemoNoticeOpen(false);

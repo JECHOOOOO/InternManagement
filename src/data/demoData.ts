@@ -81,7 +81,7 @@ export const CLEANERS_PER_DAY = 3;
 export const INITIAL_CLEANING_ROSTER: SharedCleaningRosterState = {
   dayNumber: 1,
   lastCalendarDate: "2026-12-01",
-  lockedAt10Am: false,
+  lockedAt2Pm: false,
   previousAssignedAccountIds: [],
   timedInTodayAccountIds: [],
   assignedAccountIds: [],
@@ -550,7 +550,7 @@ export function createInitialStateForAccount(
     },
     cleaningRoster: {
       ...INITIAL_CLEANING_ROSTER,
-      lockedAt10Am: INITIAL_CLEANING_ROSTER.lockedAt10Am,
+      lockedAt2Pm: INITIAL_CLEANING_ROSTER.lockedAt2Pm,
       previousAssignedAccountIds: [
         ...INITIAL_CLEANING_ROSTER.previousAssignedAccountIds,
       ],

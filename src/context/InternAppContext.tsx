@@ -18,7 +18,7 @@ import {
 } from "@/data/demoData";
 import {
   assignOnTimeInIfEligible,
-  lockCleanersAt10Am,
+  lockCleanersAt2Pm,
   recordCleaningProof,
   removeCleaningProof,
   rollRosterToNextDay,
@@ -166,8 +166,8 @@ interface InternAppContextValue {
   ) => void;
   clearCleaningProof: () => void;
   advanceCleaningDay: () => { ok: boolean; reason?: string };
-  simulate10AmLock: () => void;
-  autoLockAt10AmIfDue: () => void;
+  simulate2PmLock: () => void;
+  autoLockAt2PmIfDue: () => void;
   checkoutInventory: (
     drawerId: string,
     itemName: string,
@@ -515,27 +515,40 @@ export function InternAppProvider({ children }: { children: ReactNode }) {
     });
 
     announce(
-      `Day ${nextDayNumber} na — mag-Time in at i-click ang Simulate 10:00 AM para makita ang bagong cleaners.`
+      `Day ${nextDayNumber} na — mag-Time in at i-click ang Simulate 2:00 PM para makita ang bagong cleaners.`
     );
     return { ok: true };
   }, [announce]);
 
-  const simulate10AmLock = useCallback(() => {
+  const simulate2PmLock = useCallback(() => {
     updateStore((prev) => ({
       ...prev,
-      cleaningRoster: lockCleanersAt10Am(prev.cleaningRoster, {
+      cleaningRoster: lockCleanersAt2Pm(prev.cleaningRoster, {
         fillDemoAttendancePool: true,
       }),
     }));
-    announce("10:00 AM Lock — na-finalize na ang nakatakdang cleaners ngayong araw.");
+    if (
+      typeof window !== "undefined" &&
+      "Notification" in window &&
+      Notification.permission === "granted"
+    ) {
+      try {
+        new Notification("2:00 PM — Nakatakdang Cleaners Ngayon", {
+          body: "Na-finalize na ang mga nakatakdang cleaners ngayong araw.",
+        });
+      } catch {
+        // Ignore browser notification errors
+      }
+    }
+    announce("2:00 PM Notif — na-finalize na ang nakatakdang cleaners ngayong araw.");
   }, [announce]);
 
-  const autoLockAt10AmIfDue = useCallback(() => {
+  const autoLockAt2PmIfDue = useCallback(() => {
     const current = readSnapshot();
-    if (current.cleaningRoster.lockedAt10Am) return;
+    if (current.cleaningRoster.lockedAt2Pm) return;
     updateStore((prev) => ({
       ...prev,
-      cleaningRoster: lockCleanersAt10Am(prev.cleaningRoster, {
+      cleaningRoster: lockCleanersAt2Pm(prev.cleaningRoster, {
         fillDemoAttendancePool: true,
       }),
     }));
@@ -706,8 +719,8 @@ export function InternAppProvider({ children }: { children: ReactNode }) {
       submitCleaningProof,
       clearCleaningProof,
       advanceCleaningDay,
-      simulate10AmLock,
-      autoLockAt10AmIfDue,
+      simulate2PmLock,
+      autoLockAt2PmIfDue,
       checkoutInventory,
       returnInventoryByQr,
       triggerInventoryReminder445,
@@ -740,8 +753,8 @@ export function InternAppProvider({ children }: { children: ReactNode }) {
       submitCleaningProof,
       clearCleaningProof,
       advanceCleaningDay,
-      simulate10AmLock,
-      autoLockAt10AmIfDue,
+      simulate2PmLock,
+      autoLockAt2PmIfDue,
       checkoutInventory,
       returnInventoryByQr,
       triggerInventoryReminder445,

@@ -23,7 +23,7 @@ function DashboardContent() {
     toggleNotifications,
     dismissNotificationPrompt,
     toggleLabelJob,
-    simulate10AmLock,
+    simulate2PmLock,
     triggerCleaningReminder430,
     submitCleaningProof,
     clearCleaningProof,
@@ -162,7 +162,7 @@ function DashboardContent() {
         roster={state.cleaningRoster}
         cleaningDuty={state.cleaningDuty}
         currentAccountId={state.accountId}
-        onSimulate10AmLock={simulate10AmLock}
+        onSimulate2PmLock={simulate2PmLock}
         onTriggerReminder430={triggerCleaningReminder430}
         onSubmitProof={submitCleaningProof}
         onClearProof={clearCleaningProof}

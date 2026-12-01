@@ -10,9 +10,9 @@ import type {
 } from "@/types/intern";
 
 /**
- * Pure domain module for the hidden 3-interns-per-day 10:00 AM locked cleaning roster.
+ * Pure domain module for the hidden 3-interns-per-day 2:00 PM locked cleaning roster.
  * Invariant: strict level-by-level fairness (1-1-1 across all interns before any 2,
- * 2-2-2 before any 3, etc.). Attendance is collected before 10:00 AM and locked at 10:00 AM.
+ * 2-2-2 before any 3, etc.). Attendance is collected before 2:00 PM and locked at 2:00 PM.
  */
 
 export interface TodayCleanerEntry {
@@ -22,8 +22,8 @@ export interface TodayCleanerEntry {
   done: boolean;
 }
 
-export function isAtOrPast10Am(now: Date = new Date()): boolean {
-  return now.getHours() >= 10;
+export function isAtOrPast2Pm(now: Date = new Date()): boolean {
+  return now.getHours() >= 14;
 }
 
 /**
@@ -85,11 +85,11 @@ export function pickNextCleaners(
   return candidates.slice(0, CLEANERS_PER_DAY).map((c) => c.id);
 }
 
-export function lockCleanersAt10Am(
+export function lockCleanersAt2Pm(
   roster: SharedCleaningRosterState,
   options?: { fillDemoAttendancePool?: boolean }
 ): SharedCleaningRosterState {
-  if (roster.lockedAt10Am) {
+  if (roster.lockedAt2Pm) {
     return roster;
   }
 
@@ -116,7 +116,7 @@ export function lockCleanersAt10Am(
     ...roster,
     timedInTodayAccountIds: pool,
     assignedAccountIds,
-    lockedAt10Am: true,
+    lockedAt2Pm: true,
   };
 }
 
@@ -128,15 +128,15 @@ export function assignOnTimeInIfEligible(
     ? roster.timedInTodayAccountIds
     : [...roster.timedInTodayAccountIds, accountId];
 
-  // Before 10:00 AM: collect attendance only; reveal & lock happens at 10:00 AM
-  if (!roster.lockedAt10Am) {
+  // Before 2:00 PM: collect attendance only; reveal & lock happens at 2:00 PM
+  if (!roster.lockedAt2Pm) {
     return {
       ...roster,
       timedInTodayAccountIds,
     };
   }
 
-  // After 10:00 AM: locked roster stays intact unless fewer than 3 cleaners were available
+  // After 2:00 PM: locked roster stays intact unless fewer than 3 cleaners were available
   if (
     roster.assignedAccountIds.includes(accountId) ||
     roster.assignedAccountIds.length >= CLEANERS_PER_DAY
@@ -216,7 +216,7 @@ export function rollRosterToNextDay(
   return {
     ...roster,
     dayNumber: roster.dayNumber + 1,
-    lockedAt10Am: false,
+    lockedAt2Pm: false,
     previousAssignedAccountIds: [...roster.assignedAccountIds],
     timedInTodayAccountIds: [],
     assignedAccountIds: [],
@@ -235,7 +235,7 @@ export function normalizeRoster(
   const base: SharedCleaningRosterState = {
     dayNumber: INITIAL_CLEANING_ROSTER.dayNumber,
     lastCalendarDate: todayIso,
-    lockedAt10Am: INITIAL_CLEANING_ROSTER.lockedAt10Am,
+    lockedAt2Pm: INITIAL_CLEANING_ROSTER.lockedAt2Pm,
     previousAssignedAccountIds: [],
     timedInTodayAccountIds: [...INITIAL_CLEANING_ROSTER.timedInTodayAccountIds],
     assignedAccountIds: [...INITIAL_CLEANING_ROSTER.assignedAccountIds],
@@ -279,7 +279,7 @@ export function normalizeRoster(
       typeof parsed.lastCalendarDate === "string"
         ? parsed.lastCalendarDate
         : todayIso,
-    lockedAt10Am: Boolean(parsed.lockedAt10Am),
+    lockedAt2Pm: Boolean(parsed.lockedAt2Pm),
     previousAssignedAccountIds: validPrevAssigned,
     timedInTodayAccountIds: validTimedIn,
     assignedAccountIds: validAssigned,

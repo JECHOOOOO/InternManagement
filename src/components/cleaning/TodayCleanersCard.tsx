@@ -9,7 +9,7 @@ import {
   Sparkles,
   Trash2,
 } from "lucide-react";
-import { getTodayCleaners, isAtOrPast10Am } from "@/lib/cleaningRoster";
+import { getTodayCleaners, isAtOrPast2Pm } from "@/lib/cleaningRoster";
 import type {
   CleaningDutyState,
   SharedCleaningRosterState,
@@ -25,7 +25,7 @@ interface TodayCleanersCardProps {
   roster: SharedCleaningRosterState;
   cleaningDuty: CleaningDutyState;
   currentAccountId: string;
-  onSimulate10AmLock: () => void;
+  onSimulate2PmLock: () => void;
   onTriggerReminder430: (active: boolean) => void;
   onSubmitProof: (
     photoDataUrl: string,
@@ -41,7 +41,7 @@ export function TodayCleanersCard({
   roster,
   cleaningDuty,
   currentAccountId,
-  onSimulate10AmLock,
+  onSimulate2PmLock,
   onTriggerReminder430,
   onSubmitProof,
   onClearProof,
@@ -55,22 +55,22 @@ export function TodayCleanersCard({
   );
   const myProofToday = roster.completedTodayByAccount[currentAccountId];
 
-  // Automatically lock & reveal at 10:00 AM if timed in and not yet locked
+  // Automatically lock & reveal at 2:00 PM if timed in and not yet locked
   useEffect(() => {
-    if (!timedIn || roster.lockedAt10Am) return;
-    const check10Am = () => {
-      if (isAtOrPast10Am() && !roster.lockedAt10Am) {
-        onSimulate10AmLock();
+    if (!timedIn || roster.lockedAt2Pm) return;
+    const check2Pm = () => {
+      if (isAtOrPast2Pm() && !roster.lockedAt2Pm) {
+        onSimulate2PmLock();
       }
     };
-    check10Am();
-    const intervalId = window.setInterval(check10Am, 30_000);
+    check2Pm();
+    const intervalId = window.setInterval(check2Pm, 30_000);
     return () => window.clearInterval(intervalId);
-  }, [timedIn, roster.lockedAt10Am, onSimulate10AmLock]);
+  }, [timedIn, roster.lockedAt2Pm, onSimulate2PmLock]);
 
   // Automatically trigger the 4:30 PM notification ONLY for timed-in interns assigned today
   useEffect(() => {
-    if (!timedIn || !roster.lockedAt10Am || !isAssignedToMeToday) return;
+    if (!timedIn || !roster.lockedAt2Pm || !isAssignedToMeToday) return;
     const checkTime = () => {
       if (isAtOrPast430Pm() && !cleaningDuty.reminderTriggeredAt430) {
         onTriggerReminder430(true);
@@ -81,7 +81,7 @@ export function TodayCleanersCard({
     return () => window.clearInterval(intervalId);
   }, [
     timedIn,
-    roster.lockedAt10Am,
+    roster.lockedAt2Pm,
     isAssignedToMeToday,
     cleaningDuty.reminderTriggeredAt430,
     onTriggerReminder430,
@@ -93,7 +93,7 @@ export function TodayCleanersCard({
   }
 
   const showNotifAndCamera =
-    roster.lockedAt10Am &&
+    roster.lockedAt2Pm &&
     isAssignedToMeToday &&
     (cleaningDuty.reminderTriggeredAt430 || Boolean(myProofToday));
 
@@ -135,14 +135,14 @@ export function TodayCleanersCard({
           </h2>
         </div>
 
-        {!roster.lockedAt10Am ? (
+        {!roster.lockedAt2Pm ? (
           <button
             type="button"
-            onClick={onSimulate10AmLock}
+            onClick={onSimulate2PmLock}
             className="inline-flex min-h-7 items-center gap-1 rounded-lg border border-[var(--border-teal)] bg-[var(--accent-teal-soft)] px-2.5 py-0.5 text-[0.68rem] font-bold text-[var(--accent-teal)] transition hover:bg-[rgba(86,203,185,0.22)]"
           >
             <Clock className="size-3" aria-hidden="true" />
-            <span>Simulate 10:00 AM</span>
+            <span>Simulate 2:00 PM</span>
           </button>
         ) : isAssignedToMeToday ? (
           <button
@@ -155,10 +155,10 @@ export function TodayCleanersCard({
         ) : null}
       </div>
 
-      {!roster.lockedAt10Am ? (
+      {!roster.lockedAt2Pm ? (
         <p className="mt-2 text-xs leading-relaxed text-[var(--text-muted)]">
           Kinokolekta pa ang attendance — lalabas ang final cleaners pagsapit
-          ng 10:00 AM.
+          ng 2:00 PM.
         </p>
       ) : cleaners.length === 0 ? (
         <p className="mt-2 text-xs text-[var(--text-muted)]">
