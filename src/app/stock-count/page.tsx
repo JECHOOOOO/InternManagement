@@ -19,6 +19,7 @@ import {
   ShieldAlert,
 } from "lucide-react";
 import { AccessibleModal } from "@/components/AccessibleModal";
+import { LabelsPanel } from "@/components/inventory/LabelsPanel";
 import { LiveQrScanner } from "@/components/inventory/LiveQrScanner";
 import { QrCodeGraphic } from "@/components/inventory/QrCodeGraphic";
 import { useInternApp } from "@/context/InternAppContext";
@@ -51,11 +52,11 @@ type ActiveSelection =
       matchedItemCode?: string;
     };
 
-function StockCountContent() {
-  const searchParams = useSearchParams();
-  const initialTab =
-    searchParams.get("tab") === "scanner" ? "scanner" : "locations";
-
+function StockCountContent({
+  initialTab,
+}: {
+  initialTab: "locations" | "scanner" | "labels";
+}) {
   const {
     state,
     checkoutInventory,
@@ -64,9 +65,9 @@ function StockCountContent() {
     sendUnreportedInventoryEmail,
   } = useInternApp();
 
-  const [activeTab, setActiveTab] = useState<"locations" | "scanner">(
-    initialTab
-  );
+  const [activeTab, setActiveTab] = useState<
+    "locations" | "scanner" | "labels"
+  >(initialTab);
   const [activeCategory, setActiveCategory] = useState<string>("office");
   const [selection, setSelection] = useState<ActiveSelection>({
     kind: "section",
@@ -468,12 +469,18 @@ function StockCountContent() {
           Count &amp; Labels
         </p>
         <h1 className="mt-0.5 text-[1.75rem] font-extrabold leading-tight tracking-tight text-[var(--text-primary)]">
-          {activeTab === "scanner" ? "Scanner" : "Locations"}
+          {activeTab === "scanner"
+            ? "Scanner"
+            : activeTab === "labels"
+              ? "Labels"
+              : "Locations"}
         </h1>
         <p className="mt-1 text-xs text-[var(--text-muted)]">
           {activeTab === "scanner"
             ? "Scan a shelf label to see what is on it, or an item sticker to see where it is."
-            : "Pick a shelf, locker or table to see what is in it — no scan needed."}
+            : activeTab === "labels"
+              ? "QR labels for stock: materials, rolls, paint, screens and locations."
+              : "Pick a shelf, locker or table to see what is in it — no scan needed."}
         </p>
       </div>
 
@@ -485,12 +492,17 @@ function StockCountContent() {
         >
           Stock Count
         </Link>
-        <Link
-          href="/more?q=Labels"
-          className="rounded-full border border-[var(--border-subtle)] bg-[var(--bg-card)] px-3.5 py-1.5 text-xs font-bold text-[var(--text-primary)]"
+        <button
+          type="button"
+          onClick={() => setActiveTab("labels")}
+          className={`rounded-full border px-3.5 py-1.5 text-xs font-bold transition ${
+            activeTab === "labels"
+              ? "border-[var(--text-primary)] bg-[var(--text-primary)] text-[var(--bg-card)]"
+              : "border-[var(--border-subtle)] bg-[var(--bg-card)] text-[var(--text-primary)]"
+          }`}
         >
           Labels
-        </Link>
+        </button>
         <button
           type="button"
           onClick={() => setActiveTab("locations")}
@@ -576,12 +588,18 @@ function StockCountContent() {
           >
             Stock Count
           </Link>
-          <Link
-            href="/more?q=Labels"
-            className="rounded-xl px-3 py-2 text-xs font-medium text-[var(--text-secondary)] transition hover:bg-[var(--bg-card)] hover:text-[var(--text-primary)]"
+          <button
+            type="button"
+            onClick={() => setActiveTab("labels")}
+            aria-current={activeTab === "labels" ? "page" : undefined}
+            className={`rounded-xl px-3 py-2 text-left text-xs transition ${
+              activeTab === "labels"
+                ? "bg-[var(--accent-teal-soft)] font-bold text-[var(--accent-teal)]"
+                : "font-medium text-[var(--text-secondary)] hover:bg-[var(--bg-card)] hover:text-[var(--text-primary)]"
+            }`}
           >
             Labels
-          </Link>
+          </button>
           <button
             type="button"
             onClick={() => setActiveTab("locations")}
@@ -621,7 +639,9 @@ function StockCountContent() {
           </Link>
         </aside>
 
-        {activeTab === "scanner" ? (
+        {activeTab === "labels" ? (
+          <LabelsPanel />
+        ) : activeTab === "scanner" ? (
           /* SCANNER TAB: Auto-opening Live Camera + Scanned Shelf Result (Matches Screenshots 1-3) */
           <div className="space-y-4">
             <LiveQrScanner
@@ -1365,6 +1385,19 @@ function StockCountContent() {
   );
 }
 
+function StockCountWithParams() {
+  const searchParams = useSearchParams();
+  const tabParam = searchParams.get("tab");
+  const initialTab: "locations" | "scanner" | "labels" =
+    tabParam === "scanner"
+      ? "scanner"
+      : tabParam === "labels"
+        ? "labels"
+        : "locations";
+
+  return <StockCountContent key={initialTab} initialTab={initialTab} />;
+}
+
 export default function StockCountPage() {
   return (
     <Suspense
@@ -1374,7 +1407,7 @@ export default function StockCountPage() {
         </div>
       }
     >
-      <StockCountContent />
+      <StockCountWithParams />
     </Suspense>
   );
 }

@@ -294,7 +294,7 @@ export function DesktopSidebar({
                   <ul className="mt-1.5 space-y-1">
                     <li>
                       <Link
-                        href="/more?q=Labels"
+                        href="/stock-count?tab=labels"
                         className={`flex min-h-10 items-center justify-between gap-2 rounded-xl px-3.5 py-1.5 text-[0.95rem] font-semibold transition ${
                           isLight
                             ? "text-[#9eb5b0] hover:bg-[#142a26] hover:text-white"
