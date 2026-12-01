@@ -18,6 +18,7 @@ import {
 } from "@/data/demoData";
 import {
   assignOnTimeInIfEligible,
+  lockCleanersAt10Am,
   recordCleaningProof,
   removeCleaningProof,
   rollRosterToNextDay,
@@ -165,6 +166,8 @@ interface InternAppContextValue {
   ) => void;
   clearCleaningProof: () => void;
   advanceCleaningDay: () => { ok: boolean; reason?: string };
+  simulate10AmLock: () => void;
+  autoLockAt10AmIfDue: () => void;
   checkoutInventory: (
     drawerId: string,
     itemName: string,
@@ -512,10 +515,31 @@ export function InternAppProvider({ children }: { children: ReactNode }) {
     });
 
     announce(
-      `Day ${nextDayNumber} na — mag-Time in para makita ang bagong nakatakdang cleaners ngayong araw.`
+      `Day ${nextDayNumber} na — mag-Time in at i-click ang Simulate 10:00 AM para makita ang bagong cleaners.`
     );
     return { ok: true };
   }, [announce]);
+
+  const simulate10AmLock = useCallback(() => {
+    updateStore((prev) => ({
+      ...prev,
+      cleaningRoster: lockCleanersAt10Am(prev.cleaningRoster, {
+        fillDemoAttendancePool: true,
+      }),
+    }));
+    announce("10:00 AM Lock — na-finalize na ang nakatakdang cleaners ngayong araw.");
+  }, [announce]);
+
+  const autoLockAt10AmIfDue = useCallback(() => {
+    const current = readSnapshot();
+    if (current.cleaningRoster.lockedAt10Am) return;
+    updateStore((prev) => ({
+      ...prev,
+      cleaningRoster: lockCleanersAt10Am(prev.cleaningRoster, {
+        fillDemoAttendancePool: true,
+      }),
+    }));
+  }, []);
 
   const checkoutInventory = useCallback(
     (drawerId: string, itemName: string, photoDataUrl: string) => {
@@ -682,6 +706,8 @@ export function InternAppProvider({ children }: { children: ReactNode }) {
       submitCleaningProof,
       clearCleaningProof,
       advanceCleaningDay,
+      simulate10AmLock,
+      autoLockAt10AmIfDue,
       checkoutInventory,
       returnInventoryByQr,
       triggerInventoryReminder445,
@@ -714,6 +740,8 @@ export function InternAppProvider({ children }: { children: ReactNode }) {
       submitCleaningProof,
       clearCleaningProof,
       advanceCleaningDay,
+      simulate10AmLock,
+      autoLockAt10AmIfDue,
       checkoutInventory,
       returnInventoryByQr,
       triggerInventoryReminder445,

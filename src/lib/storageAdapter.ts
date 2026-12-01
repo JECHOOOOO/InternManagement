@@ -24,7 +24,7 @@ import type {
 
 export const SESSION_KEY = "ashai-intern-session-v7";
 export const ACCOUNT_KEY_PREFIX = "ashai-intern-account-v8:";
-export const ROSTER_KEY = "ashai-intern-cleaning-roster-v8";
+export const ROSTER_KEY = "ashai-intern-cleaning-roster-v9";
 export const INVENTORY_KEY = "ashai-intern-inventory-v1";
 export const THEME_KEY = "ashai-theme-v1";
 

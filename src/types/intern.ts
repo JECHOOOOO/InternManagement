@@ -88,6 +88,10 @@ export interface CleaningProofRecord {
 export interface SharedCleaningRosterState {
   dayNumber: number;
   lastCalendarDate: string;
+  /** Whether the daily cleaner roster has been locked at 10:00 AM */
+  lockedAt10Am: boolean;
+  /** Yesterday's assigned cleaner account IDs (used for tie-breaking) */
+  previousAssignedAccountIds: string[];
   /** Intern account IDs who have actually timed in (with photo) today */
   timedInTodayAccountIds: string[];
   /** Up to 3 timed-in intern account IDs assigned to clean today */
@@ -163,45 +167,6 @@ export interface InventoryBorrowRecord {
   status: "borrowed" | "returned";
   returnedAtLabel?: string;
   returnPhotoDataUrl?: string;
-}
-
-export interface InventoryAdminNotif {
-  id: string;
-  type: "checkout" | "return" | "reminder";
-  message: string;
-  timeLabel: string;
-  qrCode: string;
-  photoDataUrl?: string;
-}
-
-export interface SharedInventoryState {
-  drawers: StorageDrawer[];
-  records: InventoryBorrowRecord[];
-  adminNotifications: InventoryAdminNotif[];
-  reminderTriggeredAt445: boolean;
-}
-
-export interface StorageDrawer {
-  id: string;
-  storageName: string;
-  drawerLabel: string;
-  qrCode: string;
-  items: string[];
-}
-
-export interface InventoryBorrowRecord {
-  id: string;
-  drawerId: string;
-  storageName: string;
-  drawerLabel: string;
-  qrCode: string;
-  itemName: string;
-  borrowerAccountId: string;
-  borrowerName: string;
-  borrowedAtLabel: string;
-  photoDataUrl: string;
-  status: "borrowed" | "returned";
-  returnedAtLabel?: string;
 }
 
 export interface InventoryAdminNotif {

@@ -47,6 +47,7 @@ export function AppShell({ children }: { children: ReactNode }) {
     liveMessage,
     signInWithCredentials,
     signOut,
+    simulate10AmLock,
     advanceCleaningDay,
     resetDemoData,
   } = useInternApp();
@@ -525,6 +526,16 @@ export function AppShell({ children }: { children: ReactNode }) {
             </li>
           </ul>
           <div className="flex flex-wrap gap-2.5 pt-2">
+            <button
+              type="button"
+              onClick={() => {
+                simulate10AmLock();
+                setDemoNoticeOpen(false);
+              }}
+              className="ashai-tap-target rounded-xl border border-[var(--border-teal)] bg-[var(--accent-teal-soft)] px-4 py-2 text-sm font-semibold text-[var(--accent-teal)] hover:bg-[rgba(77,196,178,0.22)]"
+            >
+              Simulate 10:00 AM
+            </button>
             <button
               type="button"
               onClick={() => {

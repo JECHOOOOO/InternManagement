@@ -10,9 +10,9 @@ import type {
 } from "@/types/intern";
 
 /**
- * Pure domain module for the hidden 3-interns-per-day rolling cleaning roster.
+ * Pure domain module for the hidden 3-interns-per-day 10:00 AM locked cleaning roster.
  * Invariant: strict level-by-level fairness (1-1-1 across all interns before any 2,
- * 2-2-2 before any 3, etc.), gated on actual Time-In with photo.
+ * 2-2-2 before any 3, etc.). Attendance is collected before 10:00 AM and locked at 10:00 AM.
  */
 
 export interface TodayCleanerEntry {
@@ -20,6 +20,10 @@ export interface TodayCleanerEntry {
   name: string;
   initials: string;
   done: boolean;
+}
+
+export function isAtOrPast10Am(now: Date = new Date()): boolean {
+  return now.getHours() >= 10;
 }
 
 /**
@@ -49,6 +53,74 @@ export function areAllAssignedDone(roster: SharedCleaningRosterState): boolean {
   );
 }
 
+export function pickNextCleaners(
+  totalCleaningsByAccount: Record<string, number>,
+  previousAssignedIds: string[],
+  eligibleAccountIds?: string[]
+): string[] {
+  const previousSet = new Set(previousAssignedIds);
+  const eligibleSet =
+    eligibleAccountIds && eligibleAccountIds.length > 0
+      ? new Set(eligibleAccountIds)
+      : null;
+
+  const sourceAccounts = eligibleSet
+    ? DEMO_ACCOUNTS.filter((acc) => eligibleSet.has(acc.id))
+    : DEMO_ACCOUNTS;
+
+  const candidates = sourceAccounts.map((acc, index) => ({
+    id: acc.id,
+    count: totalCleaningsByAccount[acc.id] ?? 0,
+    wasYesterday: previousSet.has(acc.id),
+    index,
+  }));
+
+  // Strict 1-1-1 before 2-2-2 fairness: lowest count first, avoid repeating yesterday's cleaners
+  candidates.sort((a, b) => {
+    if (a.count !== b.count) return a.count - b.count;
+    if (a.wasYesterday !== b.wasYesterday) return a.wasYesterday ? 1 : -1;
+    return a.index - b.index;
+  });
+
+  return candidates.slice(0, CLEANERS_PER_DAY).map((c) => c.id);
+}
+
+export function lockCleanersAt10Am(
+  roster: SharedCleaningRosterState,
+  options?: { fillDemoAttendancePool?: boolean }
+): SharedCleaningRosterState {
+  if (roster.lockedAt10Am) {
+    return roster;
+  }
+
+  const pool = [...roster.timedInTodayAccountIds];
+  if (options?.fillDemoAttendancePool && pool.length < CLEANERS_PER_DAY) {
+    const suggested = pickNextCleaners(
+      roster.totalCleaningsByAccount,
+      roster.previousAssignedAccountIds
+    );
+    for (const id of suggested) {
+      if (!pool.includes(id)) {
+        pool.push(id);
+      }
+      if (pool.length >= CLEANERS_PER_DAY) break;
+    }
+  }
+
+  const assignedAccountIds = pickNextCleaners(
+    roster.totalCleaningsByAccount,
+    roster.previousAssignedAccountIds,
+    pool
+  );
+
+  return {
+    ...roster,
+    timedInTodayAccountIds: pool,
+    assignedAccountIds,
+    lockedAt10Am: true,
+  };
+}
+
 export function assignOnTimeInIfEligible(
   roster: SharedCleaningRosterState,
   accountId: string
@@ -57,6 +129,15 @@ export function assignOnTimeInIfEligible(
     ? roster.timedInTodayAccountIds
     : [...roster.timedInTodayAccountIds, accountId];
 
+  // Before 10:00 AM: collect attendance only; reveal & lock happens at 10:00 AM
+  if (!roster.lockedAt10Am) {
+    return {
+      ...roster,
+      timedInTodayAccountIds,
+    };
+  }
+
+  // After 10:00 AM: locked roster stays intact unless fewer than 3 cleaners were available
   if (
     roster.assignedAccountIds.includes(accountId) ||
     roster.assignedAccountIds.length >= CLEANERS_PER_DAY
@@ -67,23 +148,10 @@ export function assignOnTimeInIfEligible(
     };
   }
 
-  const counts = DEMO_ACCOUNTS.map(
-    (acc) => roster.totalCleaningsByAccount[acc.id] ?? 0
-  );
-  const minCount = Math.min(...counts);
-  const myCount = roster.totalCleaningsByAccount[accountId] ?? 0;
-
-  if (myCount === minCount) {
-    return {
-      ...roster,
-      timedInTodayAccountIds,
-      assignedAccountIds: [...roster.assignedAccountIds, accountId],
-    };
-  }
-
   return {
     ...roster,
     timedInTodayAccountIds,
+    assignedAccountIds: [...roster.assignedAccountIds, accountId],
   };
 }
 
@@ -133,28 +201,6 @@ export function removeCleaningProof(
   };
 }
 
-export function pickNextCleaners(
-  totalCleaningsByAccount: Record<string, number>,
-  previousAssignedIds: string[]
-): string[] {
-  const previousSet = new Set(previousAssignedIds);
-  const candidates = DEMO_ACCOUNTS.map((acc, index) => ({
-    id: acc.id,
-    count: totalCleaningsByAccount[acc.id] ?? 0,
-    wasYesterday: previousSet.has(acc.id),
-    index,
-  }));
-
-  // Strict 1-1-1 before 2-2-2 fairness: lowest count first, avoid repeating yesterday's cleaners
-  candidates.sort((a, b) => {
-    if (a.count !== b.count) return a.count - b.count;
-    if (a.wasYesterday !== b.wasYesterday) return a.wasYesterday ? 1 : -1;
-    return a.index - b.index;
-  });
-
-  return candidates.slice(0, CLEANERS_PER_DAY).map((c) => c.id);
-}
-
 export function rollRosterToNextDay(
   roster: SharedCleaningRosterState
 ): SharedCleaningRosterState {
@@ -168,13 +214,13 @@ export function rollRosterToNextDay(
     }
   }
 
-  const nextAssigned = pickNextCleaners(nextCounts, roster.assignedAccountIds);
-
   return {
     ...roster,
     dayNumber: roster.dayNumber + 1,
-    timedInTodayAccountIds: [...nextAssigned],
-    assignedAccountIds: nextAssigned,
+    lockedAt10Am: false,
+    previousAssignedAccountIds: [...roster.assignedAccountIds],
+    timedInTodayAccountIds: [],
+    assignedAccountIds: [],
     completedTodayByAccount: {},
     totalCleaningsByAccount: nextCounts,
   };
@@ -190,6 +236,8 @@ export function normalizeRoster(
   const base: SharedCleaningRosterState = {
     dayNumber: INITIAL_CLEANING_ROSTER.dayNumber,
     lastCalendarDate: todayIso,
+    lockedAt10Am: INITIAL_CLEANING_ROSTER.lockedAt10Am,
+    previousAssignedAccountIds: [],
     timedInTodayAccountIds: [...INITIAL_CLEANING_ROSTER.timedInTodayAccountIds],
     assignedAccountIds: [...INITIAL_CLEANING_ROSTER.assignedAccountIds],
     completedTodayByAccount: {},
@@ -219,6 +267,12 @@ export function normalizeRoster(
       )
     : [];
 
+  const validPrevAssigned = Array.isArray(parsed.previousAssignedAccountIds)
+    ? parsed.previousAssignedAccountIds.filter((id) =>
+        DEMO_ACCOUNTS.some((acc) => acc.id === id)
+      )
+    : [];
+
   const merged: SharedCleaningRosterState = {
     dayNumber:
       typeof parsed.dayNumber === "number" ? parsed.dayNumber : base.dayNumber,
@@ -226,6 +280,8 @@ export function normalizeRoster(
       typeof parsed.lastCalendarDate === "string"
         ? parsed.lastCalendarDate
         : todayIso,
+    lockedAt10Am: Boolean(parsed.lockedAt10Am),
+    previousAssignedAccountIds: validPrevAssigned,
     timedInTodayAccountIds: validTimedIn,
     assignedAccountIds: validAssigned,
     completedTodayByAccount:

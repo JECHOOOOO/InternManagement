@@ -80,9 +80,11 @@ export const CLEANERS_PER_DAY = 3;
 
 export const INITIAL_CLEANING_ROSTER: SharedCleaningRosterState = {
   dayNumber: 1,
-  lastCalendarDate: "2026-11-30",
-  timedInTodayAccountIds: ["acc-jericho", "acc-franz", "acc-jeffry"],
-  assignedAccountIds: ["acc-jericho", "acc-franz", "acc-jeffry"],
+  lastCalendarDate: "2026-12-01",
+  lockedAt10Am: false,
+  previousAssignedAccountIds: [],
+  timedInTodayAccountIds: [],
+  assignedAccountIds: [],
   completedTodayByAccount: {},
   totalCleaningsByAccount: {
     "acc-jericho": 0,
@@ -548,6 +550,10 @@ export function createInitialStateForAccount(
     },
     cleaningRoster: {
       ...INITIAL_CLEANING_ROSTER,
+      lockedAt10Am: INITIAL_CLEANING_ROSTER.lockedAt10Am,
+      previousAssignedAccountIds: [
+        ...INITIAL_CLEANING_ROSTER.previousAssignedAccountIds,
+      ],
       timedInTodayAccountIds: [...INITIAL_CLEANING_ROSTER.timedInTodayAccountIds],
       assignedAccountIds: [...INITIAL_CLEANING_ROSTER.assignedAccountIds],
       completedTodayByAccount: {},
