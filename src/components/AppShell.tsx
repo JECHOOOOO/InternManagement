@@ -105,6 +105,7 @@ export function AppShell({ children }: { children: ReactNode }) {
   const activeHref = useMemo<NavRoute>(() => {
     if (pathname === "/") return "/dashboard";
     if (pathname.startsWith("/inventory")) return "/inventory";
+    if (pathname.startsWith("/stock-count")) return "/stock-count";
     const found = MOBILE_NAV_ITEMS.find((item) =>
       item.matchPrefixes.some((p) => p !== "/" && pathname.startsWith(p))
     );
@@ -127,6 +128,13 @@ export function AppShell({ children }: { children: ReactNode }) {
         title: "Inventory Checking (QR + Storage Picture)",
         subtitle: "/inventory · Durabox sliding storages",
         href: "/inventory",
+      },
+      {
+        id: "page-stock-count",
+        group: "Screens",
+        title: "Stock Count · Locations (Office Map OF1–OF4)",
+        subtitle: "/stock-count · Office location map",
+        href: "/stock-count",
       },
     ];
 

@@ -39,7 +39,7 @@ const DESKTOP_PRIMARY_LINKS: { href: NavRoute; label: string }[] = [
 
 const STOCK_BUYING_LINKS = [
   { href: "/inventory", label: "Inventory Checking" },
-  { href: "/more?q=Stock%20Count", label: "Stock Count" },
+  { href: "/stock-count", label: "Stock Count" },
   { href: "/more?q=Stock%20Count", label: "Stock Count Settings" },
 ];
 

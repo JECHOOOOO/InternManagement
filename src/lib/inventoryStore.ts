@@ -1,4 +1,3 @@
-import { buildOfficeStorageDrawers } from "@/lib/officeLocations";
 import type {
   InventoryAdminNotif,
   InventoryBorrowRecord,
@@ -7,8 +6,50 @@ import type {
   StorageDrawer,
 } from "@/types/intern";
 
-export const INITIAL_STORAGE_DRAWERS: StorageDrawer[] =
-  buildOfficeStorageDrawers();
+export const INITIAL_STORAGE_DRAWERS: StorageDrawer[] = [
+  {
+    id: "db1-drawer-1",
+    storageName: "Durabox 1",
+    drawerLabel: "Sliding Storage 1 (Top)",
+    qrCode: "ASHAI-DB1-S1",
+    items: ["Gunting", "Cutter", "Tape Measure"],
+  },
+  {
+    id: "db1-drawer-2",
+    storageName: "Durabox 1",
+    drawerLabel: "Sliding Storage 2 (Middle)",
+    qrCode: "ASHAI-DB1-S2",
+    items: ["Stapler", "Scotch Tape", "Permanent Marker"],
+  },
+  {
+    id: "db1-drawer-3",
+    storageName: "Durabox 1",
+    drawerLabel: "Sliding Storage 3 (Bottom)",
+    qrCode: "ASHAI-DB1-S3",
+    items: ["Packaging Tape", "Ruler", "Thermal Sticker Roll"],
+  },
+  {
+    id: "db2-drawer-1",
+    storageName: "Durabox 2",
+    drawerLabel: "Sliding Storage 1 (Top)",
+    qrCode: "ASHAI-DB2-S1",
+    items: ["Heat Press Glove", "Teflon Sheet", "Lint Roller"],
+  },
+  {
+    id: "db2-drawer-2",
+    storageName: "Durabox 2",
+    drawerLabel: "Sliding Storage 2 (Middle)",
+    qrCode: "ASHAI-DB2-S2",
+    items: ["Barcode Scanner", "USB Cable", "Extension Cord"],
+  },
+  {
+    id: "db2-drawer-3",
+    storageName: "Durabox 2",
+    drawerLabel: "Sliding Storage 3 (Bottom)",
+    qrCode: "ASHAI-DB2-S3",
+    items: ["Measuring Caliper", "Clipboards", "Extra Pens"],
+  },
+];
 
 export const INITIAL_INVENTORY_STATE: SharedInventoryState = {
   drawers: INITIAL_STORAGE_DRAWERS.map((d) => ({

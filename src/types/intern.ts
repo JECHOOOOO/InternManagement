@@ -4,7 +4,8 @@ export type NavRoute =
   | "/me/leads"
   | "/request"
   | "/more"
-  | "/inventory";
+  | "/inventory"
+  | "/stock-count";
 
 export type WorkAreaOption =
   | "IT"
