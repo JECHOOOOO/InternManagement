@@ -186,6 +186,8 @@ export interface InventoryEmailLog {
   photoDataUrl?: string;
 }
 
+export type InventoryReminderSlot = "16:00" | "16:15" | "16:30" | "16:45";
+
 export interface InventoryAdminNotif {
   id: string;
   type: "checkout" | "return" | "reminder";
@@ -201,6 +203,8 @@ export interface SharedInventoryState {
   adminNotifications: InventoryAdminNotif[];
   emailLogs: InventoryEmailLog[];
   reminderTriggeredAt445: boolean;
+  activeReminderSlot: InventoryReminderSlot | null;
+  snoozedSlotsByRecord: Record<string, InventoryReminderSlot[]>;
 }
 
 export interface DemoAppState {

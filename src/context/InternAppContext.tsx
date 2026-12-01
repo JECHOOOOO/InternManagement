@@ -26,7 +26,9 @@ import {
 import {
   checkoutInventoryItem,
   dispatchOverdueEmailForUnreturned,
+  getReminderSlotLabel,
   returnInventoryItemByQr,
+  snoozeInventoryReminderForRecord,
 } from "@/lib/inventoryStore";
 import {
   clearAccountAndRosterStorage,
@@ -44,6 +46,7 @@ import type {
   ClientLead,
   DemoAppState,
   InternRequestItem,
+  InventoryReminderSlot,
   LeadStatus,
   WorkAreaOption,
 } from "@/types/intern";
@@ -180,6 +183,11 @@ interface InternAppContextValue {
     recordId?: string
   ) => { ok: boolean; error?: string };
   triggerInventoryReminder445: (active: boolean) => void;
+  triggerInventoryReminderSlot: (slot: InventoryReminderSlot | null) => void;
+  snoozeInventoryReminder: (
+    recordId: string,
+    slot: InventoryReminderSlot
+  ) => void;
   sendUnreportedInventoryEmail: (recordId?: string) => {
     sentCount: number;
     toEmail?: string;
@@ -614,47 +622,61 @@ export function InternAppProvider({ children }: { children: ReactNode }) {
     [announce]
   );
 
-  const triggerInventoryReminder445 = useCallback(
-    (active: boolean) => {
+  const triggerInventoryReminderSlot = useCallback(
+    (slot: InventoryReminderSlot | null) => {
       const timeLabel = formatCurrentTimeLabel();
       let emailedTo: string[] = [];
 
       updateStore((prev) => {
-        if (!active) {
+        if (!slot) {
           return {
             ...prev,
             inventory: {
               ...prev.inventory,
+              activeReminderSlot: null,
               reminderTriggeredAt445: false,
             },
           };
         }
 
-        const emailRes = dispatchOverdueEmailForUnreturned(prev.inventory, {
-          accountId: prev.accountId,
-          fallbackEmail: prev.profile.email,
-          timeLabel,
-        });
-        emailedTo = emailRes.sentToEmails;
+        if (slot === "16:45") {
+          const emailRes = dispatchOverdueEmailForUnreturned(prev.inventory, {
+            accountId: prev.accountId,
+            fallbackEmail: prev.profile.email,
+            timeLabel,
+          });
+          emailedTo = emailRes.sentToEmails;
+
+          return {
+            ...prev,
+            inventory: {
+              ...emailRes.nextState,
+              activeReminderSlot: "16:45",
+              reminderTriggeredAt445: true,
+            },
+          };
+        }
 
         return {
           ...prev,
           inventory: {
-            ...emailRes.nextState,
-            reminderTriggeredAt445: true,
+            ...prev.inventory,
+            activeReminderSlot: slot,
+            reminderTriggeredAt445: false,
           },
         };
       });
 
-      if (active) {
+      if (slot) {
+        const slotLabel = getReminderSlotLabel(slot);
         if (
           typeof window !== "undefined" &&
           "Notification" in window &&
           Notification.permission === "granted"
         ) {
           try {
-            new Notification("4:45 PM — Ibalik ang hiniram na item", {
-              body: "May item ka pang hindi naibabalik sa storage. Nag-send din ang system ng email reminder sa iyong account email.",
+            new Notification(`${slotLabel} — Ibalik ang hiniram na item`, {
+              body: 'Tapos ka na bang gamitin ang kinuha mong item? Pumili ng "Oo" o "Hindi" sa Ash-Ai.',
             });
           } catch {
             // Ignore browser notification errors
@@ -662,14 +684,41 @@ export function InternAppProvider({ children }: { children: ReactNode }) {
         }
         announce(
           emailedTo.length > 0
-            ? `4:45 PM Notif + Auto-email sent sa ${emailedTo.join(", ")}.`
-            : "4:45 PM Notif: May item ka pang hindi naibabalik sa storage!"
+            ? `${slotLabel} Notif + Auto-email sent sa ${emailedTo.join(", ")}.`
+            : `${slotLabel} Ash-Ai Notif: Tapos ka na bang gamitin ang hiniram na item?`
         );
       } else {
-        announce("4:45 PM inventory reminder preview closed.");
+        announce("Inventory return reminder cleared.");
       }
     },
     [announce]
+  );
+
+  const snoozeInventoryReminder = useCallback(
+    (recordId: string, slot: InventoryReminderSlot) => {
+      const timeLabel = formatCurrentTimeLabel();
+      updateStore((prev) => ({
+        ...prev,
+        inventory: snoozeInventoryReminderForRecord(prev.inventory, {
+          recordId,
+          slot,
+          borrowerName: prev.profile.fullName,
+          timeLabel,
+        }),
+      }));
+      const slotLabel = getReminderSlotLabel(slot);
+      announce(
+        `${slotLabel}: Naka-record na gamit pa ang item. Magno-notify ulit ang Ash-Ai sa susunod na schedule.`
+      );
+    },
+    [announce]
+  );
+
+  const triggerInventoryReminder445 = useCallback(
+    (active: boolean) => {
+      triggerInventoryReminderSlot(active ? "16:45" : null);
+    },
+    [triggerInventoryReminderSlot]
   );
 
   const sendUnreportedInventoryEmail = useCallback(
@@ -803,6 +852,8 @@ export function InternAppProvider({ children }: { children: ReactNode }) {
       checkoutInventory,
       returnInventoryByQr,
       triggerInventoryReminder445,
+      triggerInventoryReminderSlot,
+      snoozeInventoryReminder,
       sendUnreportedInventoryEmail,
       updateProfileEmail,
       updateAvatarDataUrl,
@@ -839,6 +890,8 @@ export function InternAppProvider({ children }: { children: ReactNode }) {
       checkoutInventory,
       returnInventoryByQr,
       triggerInventoryReminder445,
+      triggerInventoryReminderSlot,
+      snoozeInventoryReminder,
       sendUnreportedInventoryEmail,
       updateProfileEmail,
       updateAvatarDataUrl,

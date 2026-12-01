@@ -3,6 +3,7 @@
 import Link from "next/link";
 import { Utensils } from "lucide-react";
 import { TodayCleanersCard } from "@/components/cleaning/TodayCleanersCard";
+import { InventoryReminderPanel } from "@/components/inventory/InventoryReminderPanel";
 import { DailyReportsPanel } from "@/components/oras/DailyReportsPanel";
 import { QuickLeadsCard } from "@/components/oras/QuickLeadsCard";
 import { ShiftControlCard } from "@/components/oras/ShiftControlCard";
@@ -139,6 +140,9 @@ export default function OrasPage() {
           />
         </div>
       </div>
+
+      {/* Row 3: Inventory 4:00–4:45 PM Return Reminders, Email Alerts & Admin Logs */}
+      <InventoryReminderPanel />
     </div>
   );
 }

@@ -13,6 +13,7 @@ import {
 } from "lucide-react";
 import { AccessibleModal } from "@/components/AccessibleModal";
 import { TodayCleanersCard } from "@/components/cleaning/TodayCleanersCard";
+import { InventoryReminderPanel } from "@/components/inventory/InventoryReminderPanel";
 import { useInternApp } from "@/context/InternAppContext";
 import { getUnreturnedItemsForAccount } from "@/lib/inventoryStore";
 import { summarizeWorklogs } from "@/lib/worklogSummary";
@@ -198,6 +199,9 @@ function DashboardContent() {
           </div>
         </section>
       ) : null}
+
+      {/* Inventory 4:00–4:45 PM Return Reminders, Email Alerts & Admin Logs */}
+      <InventoryReminderPanel />
 
       {/* ORAS KO Summary Card */}
       <Link

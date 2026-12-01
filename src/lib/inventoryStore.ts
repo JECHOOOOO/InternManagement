@@ -3,9 +3,22 @@ import type {
   InventoryAdminNotif,
   InventoryBorrowRecord,
   InventoryEmailLog,
+  InventoryReminderSlot,
   SharedInventoryState,
   StorageDrawer,
 } from "@/types/intern";
+
+export const INVENTORY_REMINDER_SLOTS: {
+  id: InventoryReminderSlot;
+  label: string;
+  hour: number;
+  minute: number;
+}[] = [
+  { id: "16:00", label: "4:00 PM", hour: 16, minute: 0 },
+  { id: "16:15", label: "4:15 PM", hour: 16, minute: 15 },
+  { id: "16:30", label: "4:30 PM", hour: 16, minute: 30 },
+  { id: "16:45", label: "4:45 PM", hour: 16, minute: 45 },
+];
 
 export const INITIAL_STORAGE_DRAWERS: StorageDrawer[] =
   buildOfficeStorageDrawers();
@@ -19,11 +32,26 @@ export const INITIAL_INVENTORY_STATE: SharedInventoryState = {
   adminNotifications: [],
   emailLogs: [],
   reminderTriggeredAt445: false,
+  activeReminderSlot: null,
+  snoozedSlotsByRecord: {},
 };
 
 export function normalizeInventoryState(
   raw?: Partial<SharedInventoryState>
 ): SharedInventoryState {
+  const validSlots: InventoryReminderSlot[] = [
+    "16:00",
+    "16:15",
+    "16:30",
+    "16:45",
+  ];
+  const rawSlot =
+    raw?.activeReminderSlot && validSlots.includes(raw.activeReminderSlot)
+      ? raw.activeReminderSlot
+      : raw?.reminderTriggeredAt445
+        ? "16:45"
+        : null;
+
   return {
     drawers: INITIAL_STORAGE_DRAWERS.map((d) => ({
       ...d,
@@ -34,12 +62,89 @@ export function normalizeInventoryState(
       ? raw.adminNotifications
       : [],
     emailLogs: Array.isArray(raw?.emailLogs) ? raw.emailLogs : [],
-    reminderTriggeredAt445: Boolean(raw?.reminderTriggeredAt445),
+    reminderTriggeredAt445:
+      Boolean(raw?.reminderTriggeredAt445) || rawSlot === "16:45",
+    activeReminderSlot: rawSlot,
+    snoozedSlotsByRecord:
+      raw?.snoozedSlotsByRecord &&
+      typeof raw.snoozedSlotsByRecord === "object"
+        ? raw.snoozedSlotsByRecord
+        : {},
   };
 }
 
 export function isAtOrPast445Pm(now: Date = new Date()): boolean {
   return now.getHours() > 16 || (now.getHours() === 16 && now.getMinutes() >= 45);
+}
+
+export function getCurrentInventoryReminderSlot(
+  now: Date = new Date()
+): InventoryReminderSlot | null {
+  const totalMinutes = now.getHours() * 60 + now.getMinutes();
+  if (totalMinutes >= 16 * 60 + 45) return "16:45";
+  if (totalMinutes >= 16 * 60 + 30) return "16:30";
+  if (totalMinutes >= 16 * 60 + 15) return "16:15";
+  if (totalMinutes >= 16 * 60) return "16:00";
+  return null;
+}
+
+export function getReminderSlotLabel(slot: InventoryReminderSlot): string {
+  return (
+    INVENTORY_REMINDER_SLOTS.find((item) => item.id === slot)?.label ?? slot
+  );
+}
+
+export function getNextInventoryReminderSlot(
+  slot: InventoryReminderSlot
+): InventoryReminderSlot | null {
+  const index = INVENTORY_REMINDER_SLOTS.findIndex((item) => item.id === slot);
+  if (index === -1 || index >= INVENTORY_REMINDER_SLOTS.length - 1) {
+    return null;
+  }
+  return INVENTORY_REMINDER_SLOTS[index + 1].id;
+}
+
+export function snoozeInventoryReminderForRecord(
+  inventory: SharedInventoryState,
+  params: {
+    recordId: string;
+    slot: InventoryReminderSlot;
+    borrowerName: string;
+    timeLabel: string;
+  }
+): SharedInventoryState {
+  const target = inventory.records.find(
+    (rec) => rec.id === params.recordId && rec.status === "borrowed"
+  );
+  if (!target) return inventory;
+
+  const existing = inventory.snoozedSlotsByRecord[params.recordId] ?? [];
+  const nextSlots = existing.includes(params.slot)
+    ? existing
+    : [...existing, params.slot];
+
+  const slotLabel = getReminderSlotLabel(params.slot);
+  const nextSlot = getNextInventoryReminderSlot(params.slot);
+  const nextLabel = nextSlot
+    ? `Next check-in sa ${getReminderSlotLabel(nextSlot)}.`
+    : "Final check-in — ibalik agad bago mag-auto email alert.";
+
+  const notif: InventoryAdminNotif = {
+    id: `notif-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`,
+    type: "reminder",
+    message: `${params.borrowerName} (${slotLabel}): "Hindi pa tapos" gamitin ang ${target.itemName}. ${nextLabel}`,
+    timeLabel: params.timeLabel,
+    qrCode: target.qrCode,
+  };
+
+  return {
+    ...inventory,
+    snoozedSlotsByRecord: {
+      ...inventory.snoozedSlotsByRecord,
+      [params.recordId]: nextSlots,
+    },
+    adminNotifications: [notif, ...inventory.adminNotifications].slice(0, 30),
+  };
 }
 
 export function findDrawerByQrCode(
