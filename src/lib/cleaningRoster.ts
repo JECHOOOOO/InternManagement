@@ -94,7 +94,7 @@ export function lockCleanersAt10Am(
   }
 
   const pool = [...roster.timedInTodayAccountIds];
-  if (options?.fillDemoAttendancePool && pool.length < CLEANERS_PER_DAY) {
+  if (options?.fillDemoAttendancePool) {
     const suggested = pickNextCleaners(
       roster.totalCleaningsByAccount,
       roster.previousAssignedAccountIds
@@ -103,7 +103,6 @@ export function lockCleanersAt10Am(
       if (!pool.includes(id)) {
         pool.push(id);
       }
-      if (pool.length >= CLEANERS_PER_DAY) break;
     }
   }
 
