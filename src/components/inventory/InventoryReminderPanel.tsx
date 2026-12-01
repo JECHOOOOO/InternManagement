@@ -53,6 +53,11 @@ export function InventoryReminderPanel({
     null
   );
 
+  const allBorrowed = useMemo(
+    () => state.inventory.records.filter((rec) => rec.status === "borrowed"),
+    [state.inventory.records]
+  );
+
   const myUnreturned = useMemo(
     () => getUnreturnedItemsForAccount(state.inventory, state.accountId),
     [state.inventory, state.accountId]
@@ -169,6 +174,34 @@ export function InventoryReminderPanel({
                 </p>
               </div>
             </div>
+
+            {/* Quick Simulate Schedule Switcher inside Active Notif */}
+            <div className="flex flex-wrap items-center gap-1.5">
+              {INVENTORY_REMINDER_SLOTS.map((slot) => {
+                const isActive = activeSlot === slot.id;
+                return (
+                  <button
+                    key={slot.id}
+                    type="button"
+                    onClick={() => triggerInventoryReminderSlot(slot.id)}
+                    className={`rounded-lg border px-2.5 py-1 text-[0.7rem] font-bold transition ${
+                      isActive
+                        ? "border-[var(--accent-amber)] bg-[var(--accent-amber)] text-[#07100e]"
+                        : "border-[var(--border-amber)] bg-[var(--bg-card)] text-[var(--accent-amber)] hover:bg-[var(--accent-amber-soft)]"
+                    }`}
+                  >
+                    {slot.label}
+                  </button>
+                );
+              })}
+              <button
+                type="button"
+                onClick={() => triggerInventoryReminderSlot(null)}
+                className="rounded-lg px-2 py-1 text-[0.68rem] font-semibold text-[var(--text-muted)] hover:text-[var(--text-primary)]"
+              >
+                Hide
+              </button>
+            </div>
           </div>
 
           <ul className="mt-3 space-y-2.5">
@@ -260,113 +293,144 @@ export function InventoryReminderPanel({
       {/* ACCOUNTABILITY, ESCALATION & ADMIN/EMAIL LOGS ROW */}
       <div className="grid grid-cols-1 gap-4 lg:grid-cols-2 lg:items-start">
         <div className="space-y-4">
-          {/* Borrowed Items + 4:00 - 4:45 PM Simulate Controls */}
-          {myUnreturned.length > 0 ? (
-            <section
-              aria-labelledby="my-borrowed-heading"
-              className="ashai-card rounded-2xl border border-[var(--border-teal)] bg-[var(--bg-card)] p-4"
-            >
-              <div className="flex flex-wrap items-center justify-between gap-2">
+          {/* Shared Borrowed Items Board (Visible to ALL interns) + 4:00–4:45 PM Simulation */}
+          <section
+            aria-labelledby="all-borrowed-heading"
+            className="ashai-card rounded-2xl border border-[var(--border-teal)] bg-[var(--bg-card)] p-4"
+          >
+            <div className="flex flex-wrap items-center justify-between gap-2">
+              <div>
                 <h2
-                  id="my-borrowed-heading"
+                  id="all-borrowed-heading"
                   className="text-[0.68rem] font-bold tracking-[0.12em] text-[var(--accent-teal)] uppercase"
                 >
-                  Hiram mo ngayon · {myUnreturned.length} (Notif: 4:00–4:45 PM)
+                  Mga Hiniram Ngayon (Lahat ng Interns) · {allBorrowed.length}
                 </h2>
-                <Link
-                  href="/stock-count?tab=scanner"
-                  className="text-[0.7rem] font-semibold text-[var(--accent-teal)] hover:underline"
-                >
-                  Open Scanner →
-                </Link>
+                <p className="mt-0.5 text-[0.7rem] text-[var(--text-muted)]">
+                  Makikita ng lahat ng interns kung ano ang hiniram at kung sino ang may hawak.
+                </p>
               </div>
+              <Link
+                href="/stock-count?tab=scanner"
+                className="text-[0.7rem] font-semibold text-[var(--accent-teal)] hover:underline"
+              >
+                Open Scanner →
+              </Link>
+            </div>
 
-              {/* Simulate 4:00, 4:15, 4:30, 4:45 PM */}
-              <div className="mt-3 flex flex-wrap items-center gap-1.5 rounded-xl border border-[var(--border-subtle)] bg-[var(--bg-card-inner)] p-2">
-                <span className="px-1.5 text-[0.65rem] font-bold tracking-wider text-[var(--text-muted)] uppercase">
-                  Simulate Notif:
-                </span>
-                {INVENTORY_REMINDER_SLOTS.map((slot) => {
-                  const isActive = activeSlot === slot.id;
+            {/* Always-available Simulate 4:00, 4:15, 4:30, 4:45 PM controls */}
+            <div className="mt-3 flex flex-wrap items-center gap-1.5 rounded-xl border border-[var(--border-subtle)] bg-[var(--bg-card-inner)] p-2">
+              <span className="px-1.5 text-[0.65rem] font-bold tracking-wider text-[var(--text-muted)] uppercase">
+                Simulate Notif:
+              </span>
+              {INVENTORY_REMINDER_SLOTS.map((slot) => {
+                const isActive = activeSlot === slot.id;
+                return (
+                  <button
+                    key={slot.id}
+                    type="button"
+                    onClick={() => triggerInventoryReminderSlot(slot.id)}
+                    className={`rounded-lg border px-2.5 py-1 text-[0.7rem] font-bold transition ${
+                      isActive
+                        ? "border-[var(--border-amber)] bg-[var(--accent-amber-soft)] text-[var(--accent-amber)]"
+                        : "border-[var(--border-control)] bg-[var(--bg-card)] text-[var(--text-secondary)] hover:border-[var(--accent-teal)] hover:text-[var(--text-primary)]"
+                    }`}
+                  >
+                    {slot.label}
+                  </button>
+                );
+              })}
+              {activeSlot ? (
+                <button
+                  type="button"
+                  onClick={() => triggerInventoryReminderSlot(null)}
+                  className="rounded-lg px-2 py-1 text-[0.68rem] font-semibold text-[var(--text-muted)] hover:text-[var(--text-primary)]"
+                >
+                  Hide
+                </button>
+              ) : null}
+            </div>
+
+            {allBorrowed.length === 0 ? (
+              <p className="mt-3 rounded-xl border border-[var(--border-subtle)] bg-[var(--bg-card-inner)] px-3.5 py-4 text-center text-xs text-[var(--text-muted)]">
+                Wala pang hiniram na item ngayon. Pumunta sa{" "}
+                <Link
+                  href="/stock-count?tab=locations"
+                  className="font-semibold text-[var(--accent-teal)] hover:underline"
+                >
+                  Locations / Scanner
+                </Link>{" "}
+                para kumuha ng item, tapos i-click ang 4:00 / 4:15 / 4:30 / 4:45 PM simulate buttons.
+              </p>
+            ) : (
+              <ul className="mt-3 space-y-2.5">
+                {allBorrowed.map((rec) => {
+                  const isMine = rec.borrowerAccountId === state.accountId;
                   return (
-                    <button
-                      key={slot.id}
-                      type="button"
-                      onClick={() => triggerInventoryReminderSlot(slot.id)}
-                      className={`rounded-lg border px-2.5 py-1 text-[0.7rem] font-bold transition ${
-                        isActive
-                          ? "border-[var(--border-amber)] bg-[var(--accent-amber-soft)] text-[var(--accent-amber)]"
-                          : "border-[var(--border-control)] bg-[var(--bg-card)] text-[var(--text-secondary)] hover:border-[var(--accent-teal)] hover:text-[var(--text-primary)]"
-                      }`}
+                    <li
+                      key={rec.id}
+                      className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-[var(--border-subtle)] bg-[var(--bg-card-inner)] p-3"
                     >
-                      {slot.label}
-                    </button>
+                      <div className="flex min-w-0 items-center gap-3">
+                        {/* eslint-disable-next-line @next/next/no-img-element */}
+                        <img
+                          src={rec.photoDataUrl}
+                          alt={`Storage photo for ${rec.itemName}`}
+                          className="size-12 shrink-0 rounded-lg border border-[var(--border-subtle)] object-cover"
+                        />
+                        <div className="min-w-0">
+                          <div className="flex flex-wrap items-center gap-1.5">
+                            <p className="truncate text-sm font-bold text-[var(--text-primary)]">
+                              {rec.itemName}
+                            </p>
+                            <span className="rounded-full border border-[var(--border-amber)] bg-[var(--accent-amber-soft)] px-2 py-0.5 text-[0.62rem] font-bold text-[var(--accent-amber)]">
+                              Hiram ni {rec.borrowerName}
+                              {isMine ? " (Ikaw)" : ""}
+                            </span>
+                          </div>
+                          <p className="mt-0.5 truncate text-xs text-[var(--text-muted)]">
+                            {rec.storageName} · {rec.drawerLabel} ·{" "}
+                            <span className="font-mono text-[var(--accent-teal)]">
+                              {rec.qrCode}
+                            </span>
+                          </p>
+                          <p className="text-[0.7rem] text-[var(--text-muted)]">
+                            Kinuha: {rec.borrowedAtLabel}
+                          </p>
+                        </div>
+                      </div>
+
+                      {isMine ? (
+                        <div className="flex flex-wrap items-center gap-2">
+                          <button
+                            type="button"
+                            onClick={() => sendUnreportedInventoryEmail(rec.id)}
+                            className="ashai-tap-target inline-flex items-center gap-1.5 rounded-xl border border-[var(--border-amber)] bg-[var(--accent-amber-soft)] px-3 py-2 text-xs font-bold text-[var(--accent-amber)] transition hover:opacity-90"
+                          >
+                            <Mail className="size-3.5" aria-hidden="true" />
+                            <span>Send Email Alert</span>
+                          </button>
+
+                          <button
+                            type="button"
+                            onClick={() => openReturnForRecord(rec)}
+                            className="ashai-tap-target inline-flex items-center gap-1.5 rounded-xl bg-[var(--accent-teal)] px-3.5 py-2 text-xs font-extrabold text-[var(--accent-teal-ink)] transition hover:bg-[var(--accent-teal-hover)]"
+                          >
+                            <RotateCcw className="size-3.5" aria-hidden="true" />
+                            <span>Ibalik (QR + Pic)</span>
+                          </button>
+                        </div>
+                      ) : (
+                        <span className="rounded-lg border border-[var(--border-subtle)] bg-[var(--bg-card)] px-2.5 py-1 text-[0.7rem] font-semibold text-[var(--text-muted)]">
+                          Nasa kay {rec.borrowerName}
+                        </span>
+                      )}
+                    </li>
                   );
                 })}
-                {activeSlot ? (
-                  <button
-                    type="button"
-                    onClick={() => triggerInventoryReminderSlot(null)}
-                    className="rounded-lg px-2 py-1 text-[0.68rem] font-semibold text-[var(--text-muted)] hover:text-[var(--text-primary)]"
-                  >
-                    Hide
-                  </button>
-                ) : null}
-              </div>
-
-              <ul className="mt-3 space-y-2.5">
-                {myUnreturned.map((rec) => (
-                  <li
-                    key={rec.id}
-                    className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-[var(--border-subtle)] bg-[var(--bg-card-inner)] p-3"
-                  >
-                    <div className="flex min-w-0 items-center gap-3">
-                      {/* eslint-disable-next-line @next/next/no-img-element */}
-                      <img
-                        src={rec.photoDataUrl}
-                        alt={`Storage photo for ${rec.itemName}`}
-                        className="size-12 shrink-0 rounded-lg border border-[var(--border-subtle)] object-cover"
-                      />
-                      <div className="min-w-0">
-                        <p className="truncate text-sm font-bold text-[var(--text-primary)]">
-                          {rec.itemName}
-                        </p>
-                        <p className="truncate text-xs text-[var(--text-muted)]">
-                          {rec.storageName} · {rec.drawerLabel} ·{" "}
-                          <span className="font-mono text-[var(--accent-teal)]">
-                            {rec.qrCode}
-                          </span>
-                        </p>
-                        <p className="text-[0.7rem] text-[var(--text-muted)]">
-                          Kinuha: {rec.borrowedAtLabel}
-                        </p>
-                      </div>
-                    </div>
-
-                    <div className="flex flex-wrap items-center gap-2">
-                      <button
-                        type="button"
-                        onClick={() => sendUnreportedInventoryEmail(rec.id)}
-                        className="ashai-tap-target inline-flex items-center gap-1.5 rounded-xl border border-[var(--border-amber)] bg-[var(--accent-amber-soft)] px-3 py-2 text-xs font-bold text-[var(--accent-amber)] transition hover:opacity-90"
-                      >
-                        <Mail className="size-3.5" aria-hidden="true" />
-                        <span>Send Email Alert</span>
-                      </button>
-
-                      <button
-                        type="button"
-                        onClick={() => openReturnForRecord(rec)}
-                        className="ashai-tap-target inline-flex items-center gap-1.5 rounded-xl bg-[var(--accent-teal)] px-3.5 py-2 text-xs font-extrabold text-[var(--accent-teal-ink)] transition hover:bg-[var(--accent-teal-hover)]"
-                      >
-                        <RotateCcw className="size-3.5" aria-hidden="true" />
-                        <span>Ibalik (QR + Pic)</span>
-                      </button>
-                    </div>
-                  </li>
-                ))}
               </ul>
-            </section>
-          ) : null}
+            )}
+          </section>
 
           <section
             aria-labelledby="escalation-policy-heading"

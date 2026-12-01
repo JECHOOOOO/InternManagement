@@ -307,7 +307,13 @@ function StockCountContent({
                   type="button"
                   onClick={() => {
                     if (activeBorrow) {
-                      openReturnForRecord(activeBorrow);
+                      if (activeBorrow.borrowerAccountId === state.accountId) {
+                        openReturnForRecord(activeBorrow);
+                      } else {
+                        announce(
+                          `Kasalukuyang hiniram ni ${activeBorrow.borrowerName} (${activeBorrow.borrowedAtLabel}).`
+                        );
+                      }
                     } else if (panel.drawer) {
                       openBorrowForDrawer(panel.drawer, item.name);
                     }
@@ -344,6 +350,61 @@ function StockCountContent({
               </li>
             );
           })}
+
+          {/* Active borrowed "Others" items in this drawer (visible to all interns) */}
+          {panel.drawer
+            ? state.inventory.records
+                .filter(
+                  (rec) =>
+                    rec.status === "borrowed" &&
+                    rec.drawerId === panel.drawer?.id &&
+                    !panel.items.some(
+                      (i) => i.name.toLowerCase() === rec.itemName.toLowerCase()
+                    )
+                )
+                .map((rec) => {
+                  const isMine = rec.borrowerAccountId === state.accountId;
+                  return (
+                    <li key={rec.id}>
+                      <button
+                        type="button"
+                        onClick={() => {
+                          if (isMine) {
+                            openReturnForRecord(rec);
+                          } else {
+                            announce(
+                              `Kasalukuyang hiniram ni ${rec.borrowerName} (${rec.borrowedAtLabel}).`
+                            );
+                          }
+                        }}
+                        className="flex w-full items-center justify-between gap-3 rounded-xl border border-[var(--border-amber)] bg-[var(--bg-card)] px-3.5 py-2.5 text-left transition hover:bg-[var(--bg-card-hover)]"
+                      >
+                        <div className="flex min-w-0 items-center gap-3.5">
+                          <span className="w-[4.75rem] shrink-0 font-mono text-xs font-bold text-[var(--accent-amber)]">
+                            OTHER
+                          </span>
+                          <div className="min-w-0">
+                            <p className="text-sm font-bold leading-snug text-[var(--text-primary)]">
+                              {rec.itemName}
+                            </p>
+                            <div className="flex flex-wrap items-center gap-2 text-xs text-[var(--text-muted)]">
+                              <span>{rec.qrCode}</span>
+                              <span className="rounded-full border border-[var(--border-amber)] bg-[var(--accent-amber-soft)] px-2 py-0.5 text-[0.62rem] font-bold text-[var(--accent-amber)]">
+                                Hiram ni {rec.borrowerName}
+                                {isMine ? " (Ikaw)" : ""}
+                              </span>
+                            </div>
+                          </div>
+                        </div>
+
+                        <span className="shrink-0 text-xs font-semibold text-[var(--accent-amber)]">
+                          {isMine ? "Ibalik" : "Hiniram"}
+                        </span>
+                      </button>
+                    </li>
+                  );
+                })
+            : null}
 
           {panel.drawer ? (
             <li>
