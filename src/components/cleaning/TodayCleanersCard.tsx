@@ -150,7 +150,7 @@ export function TodayCleanersCard({
             onClick={() => onTriggerReminder430(!showNotifAndCamera)}
             className="min-h-7 rounded-lg border border-[var(--border-control)] bg-[var(--bg-card-inner)] px-2 py-0.5 text-[0.68rem] font-semibold text-[var(--text-secondary)] transition hover:border-[var(--accent-teal)] hover:text-[var(--text-primary)]"
           >
-            {showNotifAndCamera ? "Itago notif" : "Preview cleaning notif"}
+            {showNotifAndCamera ? "Itago 4:30 PM" : "Simulate 4:30 PM"}
           </button>
         ) : null}
       </div>
