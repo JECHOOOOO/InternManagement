@@ -123,18 +123,18 @@ export function AppShell({ children }: { children: ReactNode }) {
         href: n.href,
       })),
       {
-        id: "page-inventory",
-        group: "Screens",
-        title: "Inventory Checking (QR + Storage Picture)",
-        subtitle: "/inventory · Durabox sliding storages",
-        href: "/inventory",
-      },
-      {
         id: "page-stock-count",
         group: "Screens",
-        title: "Stock Count · Locations (Office Map OF1–OF4)",
-        subtitle: "/stock-count · Office location map",
+        title: "Stock Count · Locations & QR Scanner",
+        subtitle: "/stock-count · Office map (OF1–OF4) & live camera scanner",
         href: "/stock-count",
+      },
+      {
+        id: "page-scanner",
+        group: "Screens",
+        title: "Scanner (Live Camera QR)",
+        subtitle: "/stock-count?tab=scanner · Scan shelf label or item sticker",
+        href: "/stock-count?tab=scanner",
       },
     ];
 

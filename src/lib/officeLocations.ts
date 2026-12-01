@@ -10,11 +10,13 @@ export interface InventoryItemEntry {
 export interface CompartmentOption {
   id: string;
   letter: string;
+  levelLabel: string;
   count: number;
   qrCode: string;
   label: string;
   pinX: number;
   pinY: number;
+  pinLabel: string;
   items: InventoryItemEntry[];
 }
 
@@ -77,31 +79,64 @@ export const OF2_ITEMS: InventoryItemEntry[] = [
   { code: "CBL-0008", name: "Extension Cord", locationCode: "OF2", qtyLabel: "2 pcs" },
 ];
 
+export const OF3_L1A_ITEMS: InventoryItemEntry[] = [
+  { code: "MSC-0012", name: "Mechanical Keyboard Switches", locationCode: "OF3-L1A", qtyLabel: "1 sets" },
+  { code: "RBN-0001", name: "Michelle's Grosgrain Ribbon - size 1 inch", locationCode: "OF3-L1A", qtyLabel: "4 pcs" },
+  { code: "RBN-0002", name: "Supreme C/E Ribbon - size# 5 (22mm)", locationCode: "OF3-L1A", qtyLabel: "7 pcs" },
+  { code: "RBN-0003", name: "Supreme C/E Ribbon - size# 16 (50mm)", locationCode: "OF3-L1A", qtyLabel: "1 pcs" },
+  { code: "RBN-0004", name: "Classic D/E Ribbon - 1 inch", locationCode: "OF3-L1A", qtyLabel: "1 pcs" },
+  { code: "RBN-0005", name: "Peacock Ribbon - size 1.5 inch", locationCode: "OF3-L1A", qtyLabel: "1 pcs" },
+  { code: "RBN-0006", name: "white Ribbon (unknown) - size 1-1/2", locationCode: "OF3-L1A", qtyLabel: "1 pcs" },
+];
+
+const LEVEL_LABELS: Record<string, string> = {
+  A: "Pinakataas (A)",
+  B: "Gitna (B)",
+  C: "Ibaba (C)",
+  D: "Pinakababa (D)",
+};
+
 function buildCompartments(
   sectionId: "OF3" | "OF4",
   unitCode: string,
   unitName: string,
   pinX: number,
   pinY: number,
-  specs: { letter: string; count: number; sampleItems?: string[] }[]
+  specs: {
+    letter: string;
+    count: number;
+    sampleItems?: string[];
+    exactItems?: InventoryItemEntry[];
+  }[]
 ): CompartmentOption[] {
   return specs.map((spec) => {
-    const locCode = `${sectionId}-${unitCode}-${spec.letter}`;
-    const sampleNames = spec.sampleItems ?? (spec.count > 0 ? [`${unitName} ${spec.letter} Supplies`, "Office Tools"] : []);
+    const stickerCode = `${sectionId}-${unitCode}${spec.letter}`;
+    const levelLabel = LEVEL_LABELS[spec.letter] ?? spec.letter;
+    const items: InventoryItemEntry[] = spec.exactItems
+      ? spec.exactItems
+      : (spec.sampleItems ??
+          (spec.count > 0 ? [`${unitName} ${spec.letter} Supplies`, "Office Tools"] : [])
+        ).map((name, idx) => ({
+          code: `${unitCode}-${spec.letter}0${idx + 1}`,
+          name,
+          locationCode: stickerCode,
+          qtyLabel:
+            spec.count > 0
+              ? `${Math.max(1, Math.round(spec.count / Math.max(1, (spec.sampleItems?.length ?? 2))))} pcs`
+              : "0 pcs",
+        }));
+
     return {
-      id: locCode.toLowerCase(),
+      id: stickerCode.toLowerCase(),
       letter: spec.letter,
+      levelLabel,
       count: spec.count,
-      qrCode: `ASHAI-${locCode}`,
-      label: `${unitName} · ${spec.letter}`,
+      qrCode: stickerCode,
+      label: `${unitName} · ${levelLabel}`,
       pinX,
       pinY,
-      items: sampleNames.map((name, idx) => ({
-        code: `${unitCode}-${spec.letter}0${idx + 1}`,
-        name,
-        locationCode: locCode,
-        qtyLabel: spec.count > 0 ? `${Math.max(1, Math.round(spec.count / sampleNames.length))} pcs` : "0 pcs",
-      })),
+      pinLabel: `${sectionId}-${unitCode}`,
+      items,
     };
   });
 }
@@ -112,7 +147,7 @@ export const OFFICE_SECTIONS: OfficeSection[] = [
     title: "OF1 · Section 1",
     subtitle: "Office · Section 1",
     totalCount: 20,
-    qrCode: "ASHAI-OF1",
+    qrCode: "OF1",
     pinX: 57,
     pinY: 74,
     emptySubNote: "No shelves, lockers or tables in this section.",
@@ -124,7 +159,7 @@ export const OFFICE_SECTIONS: OfficeSection[] = [
     title: "OF2 · Section 2",
     subtitle: "Office · Section 2",
     totalCount: 5,
-    qrCode: "ASHAI-OF2",
+    qrCode: "OF2",
     pinX: 33,
     pinY: 74,
     emptySubNote: "No shelves, lockers or tables in this section.",
@@ -136,7 +171,7 @@ export const OFFICE_SECTIONS: OfficeSection[] = [
     title: "OF3 · Section 3",
     subtitle: "Office · Section 3",
     totalCount: 124,
-    qrCode: "ASHAI-OF3",
+    qrCode: "OF3",
     pinX: 57,
     pinY: 43,
     units: [
@@ -144,8 +179,8 @@ export const OFFICE_SECTIONS: OfficeSection[] = [
         id: "of3-l1",
         name: "Locker 1",
         compartments: buildCompartments("OF3", "L1", "Locker 1", 70, 53, [
-          { letter: "A", count: 7, sampleItems: ["Gunting", "Cutter", "Tape Measure"] },
-          { letter: "B", count: 3, sampleItems: ["Stapler", "Scotch Tape"] },
+          { letter: "A", count: 7, exactItems: OF3_L1A_ITEMS },
+          { letter: "B", count: 3, sampleItems: ["Stapler", "Scotch Tape", "Scissors"] },
           { letter: "C", count: 1, sampleItems: ["Permanent Marker"] },
         ]),
       },
@@ -231,7 +266,7 @@ export const OFFICE_SECTIONS: OfficeSection[] = [
     title: "OF4 · Section 4",
     subtitle: "Office · Section 4",
     totalCount: 50,
-    qrCode: "ASHAI-OF4",
+    qrCode: "OF4",
     pinX: 33,
     pinY: 43,
     units: [
@@ -259,10 +294,84 @@ export const OFFICE_SECTIONS: OfficeSection[] = [
   },
 ];
 
+export type ScannedLocationMatch =
+  | { kind: "section"; section: OfficeSection; matchedItemCode?: string }
+  | {
+      kind: "compartment";
+      section: OfficeSection;
+      unitName: string;
+      compartment: CompartmentOption;
+      matchedItemCode?: string;
+    };
+
+function normalizeStickerToken(raw: string): string {
+  return raw
+    .trim()
+    .toUpperCase()
+    .replace(/^ASHAI-/, "")
+    .replace(/\s+/g, "");
+}
+
 /**
- * Flattens all Office sections (OF1, OF2) and compartments (OF3 Lockers 1-9, OF4 Shelves 1-2)
- * into StorageDrawer records for the shared QR borrow/return & Admin log engine.
+ * Matches shelf/locker QR codes (e.g. OF3-L1A, OF4-S2D, OF1) or item codes (e.g. MSC-0012, TOL-0001).
  */
+export function findOfficeLocationByCode(
+  query: string
+): ScannedLocationMatch | null {
+  const token = normalizeStickerToken(query);
+  if (!token) return null;
+
+  for (const sec of OFFICE_SECTIONS) {
+    if (normalizeStickerToken(sec.qrCode) === token || sec.id === token) {
+      return { kind: "section", section: sec };
+    }
+
+    for (const unit of sec.units) {
+      for (const comp of unit.compartments) {
+        const compToken = normalizeStickerToken(comp.qrCode);
+        const dashedToken = compToken.replace(/([0-9])([A-Z])$/, "$1-$2");
+        if (compToken === token || dashedToken === token) {
+          return {
+            kind: "compartment",
+            section: sec,
+            unitName: unit.name,
+            compartment: comp,
+          };
+        }
+        const matchedItem = comp.items.find(
+          (i) =>
+            normalizeStickerToken(i.code) === token ||
+            i.name.toUpperCase().includes(token)
+        );
+        if (matchedItem) {
+          return {
+            kind: "compartment",
+            section: sec,
+            unitName: unit.name,
+            compartment: comp,
+            matchedItemCode: matchedItem.code,
+          };
+        }
+      }
+    }
+
+    const matchedDirect = sec.directItems.find(
+      (i) =>
+        normalizeStickerToken(i.code) === token ||
+        i.name.toUpperCase().includes(token)
+    );
+    if (matchedDirect) {
+      return {
+        kind: "section",
+        section: sec,
+        matchedItemCode: matchedDirect.code,
+      };
+    }
+  }
+
+  return null;
+}
+
 export function buildOfficeStorageDrawers(): StorageDrawer[] {
   const result: StorageDrawer[] = [];
   for (const section of OFFICE_SECTIONS) {

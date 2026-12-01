@@ -284,7 +284,7 @@ function DashboardContent() {
         </button>
 
         <Link
-          href="/inventory"
+          href="/stock-count?tab=scanner"
           className={`ashai-card rounded-2xl border bg-[var(--bg-card)] p-4 transition hover:bg-[var(--bg-card-hover)] ${
             myUnreturnedInventoryCount > 0
               ? "border-t-2 border-t-[var(--accent-amber)] border-x-[var(--border-subtle)] border-b-[var(--border-subtle)]"
@@ -296,12 +296,12 @@ function DashboardContent() {
             aria-hidden="true"
           />
           <span className="mt-3 block text-base font-bold text-[var(--text-primary)]">
-            Inventory
+            Scanner
           </span>
           <span className="mt-0.5 block text-sm text-[var(--text-muted)]">
             {myUnreturnedInventoryCount > 0
               ? `${myUnreturnedInventoryCount} hiram · ibalik 4:45 PM`
-              : "Scan QR & pic"}
+              : "Scan shelf QR"}
           </span>
         </Link>
       </section>
