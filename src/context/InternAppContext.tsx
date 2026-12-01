@@ -25,6 +25,7 @@ import {
 } from "@/lib/cleaningRoster";
 import {
   checkoutInventoryItem,
+  dispatchOverdueEmailForUnreturned,
   returnInventoryItemByQr,
 } from "@/lib/inventoryStore";
 import {
@@ -179,6 +180,11 @@ interface InternAppContextValue {
     recordId?: string
   ) => { ok: boolean; error?: string };
   triggerInventoryReminder445: (active: boolean) => void;
+  sendUnreportedInventoryEmail: (recordId?: string) => {
+    sentCount: number;
+    toEmail?: string;
+  };
+  updateProfileEmail: (email: string) => void;
   updateAvatarDataUrl: (dataUrl: string | undefined) => void;
   signInWithCredentials: (
     username: string,
@@ -564,6 +570,7 @@ export function InternAppProvider({ children }: { children: ReactNode }) {
           itemName,
           borrowerAccountId: prev.accountId,
           borrowerName: prev.profile.fullName,
+          borrowerEmail: prev.profile.email,
           photoDataUrl,
           timeLabel,
         }),
@@ -609,13 +616,36 @@ export function InternAppProvider({ children }: { children: ReactNode }) {
 
   const triggerInventoryReminder445 = useCallback(
     (active: boolean) => {
-      updateStore((prev) => ({
-        ...prev,
-        inventory: {
-          ...prev.inventory,
-          reminderTriggeredAt445: active,
-        },
-      }));
+      const timeLabel = formatCurrentTimeLabel();
+      let emailedTo: string[] = [];
+
+      updateStore((prev) => {
+        if (!active) {
+          return {
+            ...prev,
+            inventory: {
+              ...prev.inventory,
+              reminderTriggeredAt445: false,
+            },
+          };
+        }
+
+        const emailRes = dispatchOverdueEmailForUnreturned(prev.inventory, {
+          accountId: prev.accountId,
+          fallbackEmail: prev.profile.email,
+          timeLabel,
+        });
+        emailedTo = emailRes.sentToEmails;
+
+        return {
+          ...prev,
+          inventory: {
+            ...emailRes.nextState,
+            reminderTriggeredAt445: true,
+          },
+        };
+      });
+
       if (active) {
         if (
           typeof window !== "undefined" &&
@@ -624,16 +654,65 @@ export function InternAppProvider({ children }: { children: ReactNode }) {
         ) {
           try {
             new Notification("4:45 PM — Ibalik ang hiniram na item", {
-              body: "May item ka pang hindi naibabalik sa storage. I-scan ang QR code at mag-picture ng storage kapag ibinalik na.",
+              body: "May item ka pang hindi naibabalik sa storage. Nag-send din ang system ng email reminder sa iyong account email.",
             });
           } catch {
             // Ignore browser notification errors
           }
         }
-        announce("4:45 PM Notif: May item ka pang hindi naibabalik sa storage!");
+        announce(
+          emailedTo.length > 0
+            ? `4:45 PM Notif + Auto-email sent sa ${emailedTo.join(", ")}.`
+            : "4:45 PM Notif: May item ka pang hindi naibabalik sa storage!"
+        );
       } else {
         announce("4:45 PM inventory reminder preview closed.");
       }
+    },
+    [announce]
+  );
+
+  const sendUnreportedInventoryEmail = useCallback(
+    (recordId?: string): { sentCount: number; toEmail?: string } => {
+      const current = readSnapshot();
+      const timeLabel = formatCurrentTimeLabel();
+      const res = dispatchOverdueEmailForUnreturned(current.inventory, {
+        accountId: current.accountId,
+        fallbackEmail: current.profile.email,
+        timeLabel,
+        recordId,
+        allowDuplicateForRecord: Boolean(recordId),
+      });
+
+      if (res.sentCount === 0) {
+        announce("Walang unreturned item na kailangang i-email.");
+        return { sentCount: 0 };
+      }
+
+      emitChange({
+        ...current,
+        inventory: res.nextState,
+      });
+
+      const primaryEmail = res.sentToEmails[0];
+      announce(`System email sent sa ${primaryEmail} (${timeLabel}).`);
+      return { sentCount: res.sentCount, toEmail: primaryEmail };
+    },
+    [announce]
+  );
+
+  const updateProfileEmail = useCallback(
+    (email: string) => {
+      const trimmed = email.trim();
+      if (!trimmed) return;
+      updateStore((prev) => ({
+        ...prev,
+        profile: {
+          ...prev.profile,
+          email: trimmed,
+        },
+      }));
+      announce(`Account email updated to ${trimmed}.`);
     },
     [announce]
   );
@@ -724,6 +803,8 @@ export function InternAppProvider({ children }: { children: ReactNode }) {
       checkoutInventory,
       returnInventoryByQr,
       triggerInventoryReminder445,
+      sendUnreportedInventoryEmail,
+      updateProfileEmail,
       updateAvatarDataUrl,
       signInWithCredentials,
       signOut,
@@ -758,6 +839,8 @@ export function InternAppProvider({ children }: { children: ReactNode }) {
       checkoutInventory,
       returnInventoryByQr,
       triggerInventoryReminder445,
+      sendUnreportedInventoryEmail,
+      updateProfileEmail,
       updateAvatarDataUrl,
       signInWithCredentials,
       signOut,

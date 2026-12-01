@@ -22,6 +22,7 @@ function MoreContentInner({ initialQuery }: { initialQuery: string }) {
   const {
     state,
     updateAvatarDataUrl,
+    updateProfileEmail,
     toggleNotifications,
     signOut,
     resetDemoData,
@@ -34,6 +35,7 @@ function MoreContentInner({ initialQuery }: { initialQuery: string }) {
   });
   const [selectedGuide, setSelectedGuide] = useState<GuideItem | null>(null);
   const [profileOpen, setProfileOpen] = useState(false);
+  const [emailDraft, setEmailDraft] = useState(state.profile.email);
   const [signOutOpen, setSignOutOpen] = useState(false);
 
   const pendingLabelsCount = useMemo(
@@ -95,7 +97,10 @@ function MoreContentInner({ initialQuery }: { initialQuery: string }) {
       {/* Profile Card */}
       <button
         type="button"
-        onClick={() => setProfileOpen(true)}
+        onClick={() => {
+          setEmailDraft(state.profile.email);
+          setProfileOpen(true);
+        }}
         className="ashai-card flex w-full items-center justify-between gap-3 rounded-2xl border border-[var(--border-subtle)] bg-[var(--bg-card)] p-4 text-left transition hover:bg-[var(--bg-card-hover)]"
       >
         <div className="flex min-w-0 items-center gap-3.5">
@@ -128,6 +133,9 @@ function MoreContentInner({ initialQuery }: { initialQuery: string }) {
             </p>
             <p className="text-sm font-semibold text-[var(--accent-teal)]">
               {state.profile.roleLabel}
+            </p>
+            <p className="mt-0.5 truncate text-xs text-[var(--text-muted)]">
+              {state.profile.email}
             </p>
           </div>
         </div>
@@ -341,6 +349,44 @@ function MoreContentInner({ initialQuery }: { initialQuery: string }) {
               ) : null}
             </div>
           </div>
+
+          <form
+            onSubmit={(e) => {
+              e.preventDefault();
+              if (emailDraft.trim()) {
+                updateProfileEmail(emailDraft);
+              }
+            }}
+            className="rounded-xl border border-[var(--border-subtle)] bg-[var(--bg-card-inner)] p-3.5"
+          >
+            <label
+              htmlFor="profile-account-email"
+              className="block font-bold text-[var(--text-primary)]"
+            >
+              Account Email (Inventory &amp; System Alerts)
+            </label>
+            <p className="mt-0.5 text-xs text-[var(--text-muted)]">
+              Dito mag-e-email ang Ash-Ai kapag may hindi naire-report o
+              naibalik na stock.
+            </p>
+            <div className="mt-2.5 flex flex-wrap gap-2">
+              <input
+                id="profile-account-email"
+                type="email"
+                required
+                value={emailDraft}
+                onChange={(e) => setEmailDraft(e.target.value)}
+                placeholder="name@ashai-intern.ph"
+                className="ashai-control flex-1"
+              />
+              <button
+                type="submit"
+                className="ashai-tap-target rounded-xl bg-[var(--accent-teal)] px-4 py-2 text-xs font-extrabold text-[var(--accent-teal-ink)] hover:bg-[var(--accent-teal-hover)]"
+              >
+                Save email
+              </button>
+            </div>
+          </form>
 
           <div className="flex items-center justify-between gap-3 rounded-xl border border-[var(--border-subtle)] bg-[var(--bg-card-inner)] p-3.5">
             <div>

@@ -1,6 +1,7 @@
 import type {
   InventoryAdminNotif,
   InventoryBorrowRecord,
+  InventoryEmailLog,
   SharedInventoryState,
   StorageDrawer,
 } from "@/types/intern";
@@ -57,6 +58,7 @@ export const INITIAL_INVENTORY_STATE: SharedInventoryState = {
   })),
   records: [],
   adminNotifications: [],
+  emailLogs: [],
   reminderTriggeredAt445: false,
 };
 
@@ -72,6 +74,7 @@ export function normalizeInventoryState(
     adminNotifications: Array.isArray(raw?.adminNotifications)
       ? raw.adminNotifications
       : [],
+    emailLogs: Array.isArray(raw?.emailLogs) ? raw.emailLogs : [],
     reminderTriggeredAt445: Boolean(raw?.reminderTriggeredAt445),
   };
 }
@@ -119,6 +122,7 @@ export function checkoutInventoryItem(
     itemName: string;
     borrowerAccountId: string;
     borrowerName: string;
+    borrowerEmail: string;
     photoDataUrl: string;
     timeLabel: string;
   }
@@ -138,6 +142,7 @@ export function checkoutInventoryItem(
     itemName: trimmedItem,
     borrowerAccountId: params.borrowerAccountId,
     borrowerName: params.borrowerName,
+    borrowerEmail: params.borrowerEmail,
     borrowedAtLabel: params.timeLabel,
     photoDataUrl: params.photoDataUrl,
     status: "borrowed",
@@ -235,6 +240,90 @@ export function returnInventoryItemByQr(
       ...inventory,
       records: nextRecords,
       adminNotifications: [notif, ...inventory.adminNotifications].slice(0, 30),
+    },
+  };
+}
+
+export function dispatchOverdueEmailForUnreturned(
+  inventory: SharedInventoryState,
+  params: {
+    accountId: string;
+    fallbackEmail: string;
+    timeLabel: string;
+    recordId?: string;
+    allowDuplicateForRecord?: boolean;
+  }
+): {
+  sentCount: number;
+  sentToEmails: string[];
+  nextState: SharedInventoryState;
+} {
+  const targets = params.recordId
+    ? inventory.records.filter(
+        (rec) => rec.id === params.recordId && rec.status === "borrowed"
+      )
+    : inventory.records.filter(
+        (rec) =>
+          rec.status === "borrowed" &&
+          rec.borrowerAccountId === params.accountId
+      );
+
+  if (targets.length === 0) {
+    return { sentCount: 0, sentToEmails: [], nextState: inventory };
+  }
+
+  const newEmails: InventoryEmailLog[] = [];
+  const newNotifs: InventoryAdminNotif[] = [];
+
+  for (const rec of targets) {
+    const alreadyEmailed = inventory.emailLogs.some(
+      (log) => log.recordId === rec.id
+    );
+    if (alreadyEmailed && !params.allowDuplicateForRecord) {
+      continue;
+    }
+
+    const toEmail = (rec.borrowerEmail || params.fallbackEmail).trim();
+    const storageLabel = `${rec.storageName} · ${rec.drawerLabel}`;
+
+    newEmails.push({
+      id: `email-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`,
+      recordId: rec.id,
+      toEmail,
+      recipientName: rec.borrowerName,
+      subject: `[Ash-Ai Inventory Alert] Hindi pa naire-report / naibabalik: ${rec.itemName} (${rec.qrCode})`,
+      body: `Magandang araw ${rec.borrowerName},\n\nAyon sa Ash-Ai Inventory Checking, hindi pa naire-report o naibabalik ang kinuha mong "${rec.itemName}" mula sa ${storageLabel} (QR: ${rec.qrCode}) na kinuha noong ${rec.borrowedAtLabel}.\n\nMangyaring ibalik agad ang item sa tamang sliding storage, mag-scan ulit ng QR code, at kumuha ng picture ng storage. Naka-flag din ito sa Ash-Ai Admin Log para sa supervisor review.\n\n— Ash-Ai Apparel Smart Hub`,
+      itemName: rec.itemName,
+      storageLabel,
+      qrCode: rec.qrCode,
+      sentAtLabel: params.timeLabel,
+      photoDataUrl: rec.photoDataUrl,
+    });
+
+    newNotifs.push({
+      id: `notif-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`,
+      type: "reminder",
+      message: `Auto-email sent kay ${rec.borrowerName} (${toEmail}) dahil hindi pa naibabalik/naire-report ang ${rec.itemName} sa ${storageLabel}`,
+      timeLabel: params.timeLabel,
+      qrCode: rec.qrCode,
+      photoDataUrl: rec.photoDataUrl,
+    });
+  }
+
+  if (newEmails.length === 0) {
+    return { sentCount: 0, sentToEmails: [], nextState: inventory };
+  }
+
+  return {
+    sentCount: newEmails.length,
+    sentToEmails: Array.from(new Set(newEmails.map((e) => e.toEmail))),
+    nextState: {
+      ...inventory,
+      emailLogs: [...newEmails, ...inventory.emailLogs].slice(0, 30),
+      adminNotifications: [
+        ...newNotifs,
+        ...inventory.adminNotifications,
+      ].slice(0, 30),
     },
   };
 }

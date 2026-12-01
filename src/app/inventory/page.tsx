@@ -1,5 +1,6 @@
 "use client";
 
+import Link from "next/link";
 import { useEffect, useMemo, useState } from "react";
 import {
   AlertCircle,
@@ -7,11 +8,13 @@ import {
   BellRing,
   Camera,
   CheckCircle2,
+  Mail,
   Package,
   Printer,
   QrCode,
   RotateCcw,
   ScanLine,
+  ShieldAlert,
 } from "lucide-react";
 import { AccessibleModal } from "@/components/AccessibleModal";
 import { QrCodeGraphic } from "@/components/inventory/QrCodeGraphic";
@@ -22,7 +25,11 @@ import {
   getUnreturnedItemsForAccount,
   isAtOrPast445Pm,
 } from "@/lib/inventoryStore";
-import type { InventoryBorrowRecord, StorageDrawer } from "@/types/intern";
+import type {
+  InventoryBorrowRecord,
+  InventoryEmailLog,
+  StorageDrawer,
+} from "@/types/intern";
 
 export default function InventoryPage() {
   const {
@@ -30,6 +37,7 @@ export default function InventoryPage() {
     checkoutInventory,
     returnInventoryByQr,
     triggerInventoryReminder445,
+    sendUnreportedInventoryEmail,
   } = useInternApp();
 
   // Borrow modal state
@@ -55,6 +63,11 @@ export default function InventoryPage() {
 
   // Printable QR sticker preview modal
   const [qrPreviewDrawer, setQrPreviewDrawer] = useState<StorageDrawer | null>(
+    null
+  );
+
+  // Sent email detail preview modal
+  const [selectedEmail, setSelectedEmail] = useState<InventoryEmailLog | null>(
     null
   );
 
@@ -295,6 +308,68 @@ export default function InventoryPage() {
         </section>
       ) : null}
 
+      {/* Escalation Policy: What happens if stock is not reported / returned */}
+      <section
+        aria-labelledby="escalation-policy-heading"
+        className="ashai-card rounded-2xl border border-[var(--border-subtle)] bg-[var(--bg-card)] p-4"
+      >
+        <div className="flex flex-wrap items-center justify-between gap-2">
+          <div className="flex items-center gap-2">
+            <ShieldAlert
+              className="size-4 text-[var(--accent-amber)]"
+              aria-hidden="true"
+            />
+            <h2
+              id="escalation-policy-heading"
+              className="text-[0.68rem] font-bold tracking-[0.12em] text-[var(--text-muted)] uppercase"
+            >
+              Kapag hindi na-report o naibalik ang kinuha
+            </h2>
+          </div>
+          <Link
+            href="/more"
+            className="inline-flex items-center gap-1.5 rounded-full border border-[var(--border-subtle)] bg-[var(--bg-card-inner)] px-2.5 py-0.5 text-[0.7rem] font-medium text-[var(--text-secondary)] hover:border-[var(--border-teal)] hover:text-[var(--accent-teal)]"
+          >
+            <Mail className="size-3 text-[var(--accent-teal)]" aria-hidden="true" />
+            <span>Account email: {state.profile.email}</span>
+          </Link>
+        </div>
+
+        <ol className="mt-3 grid grid-cols-1 gap-2.5 text-xs md:grid-cols-3">
+          <li className="rounded-xl border border-[var(--border-subtle)] bg-[var(--bg-card-inner)] p-3">
+            <p className="font-bold text-[var(--text-primary)]">
+              1. 4:45 PM App Reminder
+            </p>
+            <p className="mt-1 leading-relaxed text-[var(--text-muted)]">
+              Magno-notify ang Ash-Ai sa intern na naunang nag-scan ng QR at
+              kumuha ng item.
+            </p>
+          </li>
+          <li className="rounded-xl border border-[var(--border-amber)] bg-[var(--callout-amber-bg)] p-3">
+            <p className="font-bold text-[var(--accent-amber)]">
+              2. Auto-Email sa Account Email
+            </p>
+            <p className="mt-1 leading-relaxed text-[var(--callout-amber-text)]">
+              Kapag hindi naibalik o hindi nakapag-report, mag-e-email ang
+              system sa nakalagay na email ng account kasama ang item, QR, at
+              storage photo.
+            </p>
+          </li>
+          <li className="rounded-xl border border-[var(--border-subtle)] bg-[var(--bg-card-inner)] p-3">
+            <p className="font-bold text-[var(--text-primary)]">
+              3. Admin Escalation Flag
+            </p>
+            <p className="mt-1 leading-relaxed text-[var(--text-muted)]">
+              Mare-record sa Ash-Ai Admin Log bilang{" "}
+              <strong className="text-[var(--text-secondary)]">
+                Unreported / Overdue Stock
+              </strong>{" "}
+              para sa supervisor follow-up.
+            </p>
+          </li>
+        </ol>
+      </section>
+
       {/* Main 2-Column Desktop Grid */}
       <div className="grid grid-cols-1 gap-4 lg:grid-cols-[minmax(0,1.45fr)_minmax(0,1fr)] lg:items-start">
         {/* LEFT: My Active Borrows + Durabox Sliding Storages */}
@@ -343,14 +418,25 @@ export default function InventoryPage() {
                       </div>
                     </div>
 
-                    <button
-                      type="button"
-                      onClick={() => openReturnForRecord(rec)}
-                      className="ashai-tap-target inline-flex items-center gap-1.5 rounded-xl bg-[var(--accent-teal)] px-3.5 py-2 text-xs font-extrabold text-[var(--accent-teal-ink)] transition hover:bg-[var(--accent-teal-hover)]"
-                    >
-                      <RotateCcw className="size-3.5" aria-hidden="true" />
-                      <span>Ibalik (QR + Picture)</span>
-                    </button>
+                    <div className="flex flex-wrap items-center gap-2">
+                      <button
+                        type="button"
+                        onClick={() => sendUnreportedInventoryEmail(rec.id)}
+                        className="ashai-tap-target inline-flex items-center gap-1.5 rounded-xl border border-[var(--border-amber)] bg-[var(--accent-amber-soft)] px-3 py-2 text-xs font-bold text-[var(--accent-amber)] transition hover:opacity-90"
+                      >
+                        <Mail className="size-3.5" aria-hidden="true" />
+                        <span>Send Email Alert</span>
+                      </button>
+
+                      <button
+                        type="button"
+                        onClick={() => openReturnForRecord(rec)}
+                        className="ashai-tap-target inline-flex items-center gap-1.5 rounded-xl bg-[var(--accent-teal)] px-3.5 py-2 text-xs font-extrabold text-[var(--accent-teal-ink)] transition hover:bg-[var(--accent-teal-hover)]"
+                      >
+                        <RotateCcw className="size-3.5" aria-hidden="true" />
+                        <span>Ibalik (QR + Picture)</span>
+                      </button>
+                    </div>
                   </li>
                 ))}
               </ul>
@@ -483,11 +569,80 @@ export default function InventoryPage() {
           ))}
         </div>
 
-        {/* RIGHT: Ash-Ai Admin Notification Feed */}
-        <section
-          aria-labelledby="admin-notif-heading"
-          className="ashai-card rounded-2xl border border-[var(--border-subtle)] bg-[var(--bg-card)] p-5 lg:sticky lg:top-16"
-        >
+        {/* RIGHT: System Email Alerts + Ash-Ai Admin Notification Feed */}
+        <div className="space-y-4 lg:sticky lg:top-16">
+          {/* Automated System Email Alerts Log */}
+          <section
+            aria-labelledby="email-alerts-heading"
+            className="ashai-card rounded-2xl border border-[var(--border-subtle)] bg-[var(--bg-card)] p-5"
+          >
+            <div className="flex items-center justify-between gap-2 border-b border-[var(--border-subtle)] pb-3">
+              <div>
+                <h2
+                  id="email-alerts-heading"
+                  className="text-[0.68rem] font-bold tracking-[0.12em] text-[var(--text-muted)] uppercase"
+                >
+                  System Email Alerts (Auto-Sent)
+                </h2>
+                <p className="mt-0.5 text-xs text-[var(--text-muted)]">
+                  Mga email na ipinadala sa specific account email kapag hindi
+                  naibalik o naire-report ang stock.
+                </p>
+              </div>
+              <span className="rounded-full bg-[var(--accent-amber-soft)] px-2.5 py-0.5 text-xs font-bold text-[var(--accent-amber)]">
+                {state.inventory.emailLogs.length}
+              </span>
+            </div>
+
+            {state.inventory.emailLogs.length === 0 ? (
+              <p className="py-5 text-center text-xs leading-relaxed text-[var(--text-muted)]">
+                Wala pang naipapadalang overdue email alert. Mag-borrow ng item
+                at pindutin ang <strong>Preview 4:45 PM Notif</strong> o{" "}
+                <strong>Send Email Alert</strong> para makita ang auto-email sa{" "}
+                <span className="text-[var(--text-secondary)]">
+                  {state.profile.email}
+                </span>
+                .
+              </p>
+            ) : (
+              <ul className="mt-3 max-h-64 space-y-2.5 overflow-y-auto pr-1">
+                {state.inventory.emailLogs.map((email) => (
+                  <li
+                    key={email.id}
+                    className="rounded-xl border border-[var(--border-amber)] bg-[var(--bg-card-inner)] p-3"
+                  >
+                    <div className="flex items-center justify-between gap-2">
+                      <span className="inline-flex items-center gap-1 rounded-full bg-[var(--accent-amber-soft)] px-2 py-0.5 text-[0.65rem] font-bold text-[var(--accent-amber)] uppercase">
+                        <Mail className="size-3" aria-hidden="true" />
+                        Email Sent
+                      </span>
+                      <span className="text-[0.68rem] text-[var(--text-muted)]">
+                        {email.sentAtLabel}
+                      </span>
+                    </div>
+                    <p className="mt-1.5 truncate text-xs font-bold text-[var(--text-primary)]">
+                      To: {email.toEmail}
+                    </p>
+                    <p className="mt-0.5 line-clamp-1 text-xs text-[var(--text-secondary)]">
+                      {email.subject}
+                    </p>
+                    <button
+                      type="button"
+                      onClick={() => setSelectedEmail(email)}
+                      className="mt-2 inline-flex items-center gap-1 text-xs font-bold text-[var(--accent-teal)] hover:underline"
+                    >
+                      View email details
+                    </button>
+                  </li>
+                ))}
+              </ul>
+            )}
+          </section>
+
+          <section
+            aria-labelledby="admin-notif-heading"
+            className="ashai-card rounded-2xl border border-[var(--border-subtle)] bg-[var(--bg-card)] p-5"
+          >
           <div className="flex items-center justify-between gap-2 border-b border-[var(--border-subtle)] pb-3">
             <div>
               <h2
@@ -536,7 +691,11 @@ export default function InventoryPage() {
                       ) : (
                         <Bell className="size-3" aria-hidden="true" />
                       )}
-                      {notif.type === "return" ? "Naibalik" : "Kinuha"}
+                      {notif.type === "return"
+                        ? "Naibalik"
+                        : notif.type === "reminder"
+                          ? "Email Alert"
+                          : "Kinuha"}
                     </span>
                     <span className="text-[0.68rem] text-[var(--text-muted)]">
                       {notif.timeLabel}
@@ -563,6 +722,7 @@ export default function InventoryPage() {
             </ul>
           )}
         </section>
+        </div>
       </div>
 
       {/* BORROW MODAL: Scan QR + Take Storage Picture */}
@@ -914,6 +1074,68 @@ export default function InventoryPage() {
             </div>
           </div>
         </div>
+      </AccessibleModal>
+
+      {/* SENT EMAIL PREVIEW MODAL */}
+      <AccessibleModal
+        open={Boolean(selectedEmail)}
+        onClose={() => setSelectedEmail(null)}
+        titleId="email-preview-title"
+        title="Ash-Ai Automated System Email"
+        subtitle="Demo preview ng email na ipinadala sa registered account email."
+      >
+        {selectedEmail ? (
+          <div className="space-y-3 text-xs">
+            <div className="space-y-1.5 rounded-xl border border-[var(--border-subtle)] bg-[var(--bg-card-inner)] p-3.5">
+              <p className="text-[var(--text-muted)]">
+                <strong className="text-[var(--text-primary)]">From:</strong>{" "}
+                Ash-Ai Inventory System &lt;no-reply@ashai-ph.com&gt;
+              </p>
+              <p className="text-[var(--text-muted)]">
+                <strong className="text-[var(--text-primary)]">To:</strong>{" "}
+                {selectedEmail.recipientName} &lt;{selectedEmail.toEmail}&gt;
+              </p>
+              <p className="text-[var(--text-muted)]">
+                <strong className="text-[var(--text-primary)]">Subject:</strong>{" "}
+                <span className="text-[var(--text-primary)]">
+                  {selectedEmail.subject}
+                </span>
+              </p>
+              <p className="text-[var(--text-muted)]">
+                <strong className="text-[var(--text-primary)]">Sent:</strong>{" "}
+                {selectedEmail.sentAtLabel}
+              </p>
+            </div>
+
+            <pre className="whitespace-pre-wrap rounded-xl border border-[var(--border-subtle)] bg-[var(--bg-card-inner)] p-3.5 font-sans text-xs leading-relaxed text-[var(--text-secondary)]">
+              {selectedEmail.body}
+            </pre>
+
+            {selectedEmail.photoDataUrl ? (
+              <div className="space-y-1.5">
+                <p className="font-bold text-[var(--text-primary)]">
+                  Attached Storage Checkout Photo ({selectedEmail.qrCode})
+                </p>
+                {/* eslint-disable-next-line @next/next/no-img-element */}
+                <img
+                  src={selectedEmail.photoDataUrl}
+                  alt="Attached checkout storage photo"
+                  className="max-h-48 w-full rounded-xl border border-[var(--border-subtle)] object-cover"
+                />
+              </div>
+            ) : null}
+
+            <div className="flex justify-end pt-1">
+              <button
+                type="button"
+                onClick={() => setSelectedEmail(null)}
+                className="ashai-tap-target rounded-xl bg-[var(--accent-teal)] px-4 py-2 text-sm font-extrabold text-[var(--accent-teal-ink)] hover:bg-[var(--accent-teal-hover)]"
+              >
+                Close
+              </button>
+            </div>
+          </div>
+        ) : null}
       </AccessibleModal>
 
       {/* PRINTABLE QR STICKER MODAL */}

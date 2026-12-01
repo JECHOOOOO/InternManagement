@@ -128,6 +128,7 @@ export interface InternProfile {
   fullName: string;
   initials: string;
   roleLabel: string;
+  email: string;
   avatarDataUrl?: string;
   targetHours: number;
   currentTrack: string;
@@ -162,11 +163,26 @@ export interface InventoryBorrowRecord {
   itemName: string;
   borrowerAccountId: string;
   borrowerName: string;
+  borrowerEmail: string;
   borrowedAtLabel: string;
   photoDataUrl: string;
   status: "borrowed" | "returned";
   returnedAtLabel?: string;
   returnPhotoDataUrl?: string;
+}
+
+export interface InventoryEmailLog {
+  id: string;
+  recordId: string;
+  toEmail: string;
+  recipientName: string;
+  subject: string;
+  body: string;
+  itemName: string;
+  storageLabel: string;
+  qrCode: string;
+  sentAtLabel: string;
+  photoDataUrl?: string;
 }
 
 export interface InventoryAdminNotif {
@@ -182,6 +198,7 @@ export interface SharedInventoryState {
   drawers: StorageDrawer[];
   records: InventoryBorrowRecord[];
   adminNotifications: InventoryAdminNotif[];
+  emailLogs: InventoryEmailLog[];
   reminderTriggeredAt445: boolean;
 }
 

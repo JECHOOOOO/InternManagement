@@ -85,6 +85,7 @@ function mergeAccountState(
     profile: {
       ...base.profile,
       ...(parsed.profile ?? {}),
+      email: parsed.profile?.email?.trim() || base.profile.email,
       targetHours: base.profile.targetHours,
     },
     cleaningDuty: {
