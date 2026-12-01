@@ -133,15 +133,50 @@ export function removeCleaningProof(
   };
 }
 
+export function pickNextCleaners(
+  totalCleaningsByAccount: Record<string, number>,
+  previousAssignedIds: string[]
+): string[] {
+  const previousSet = new Set(previousAssignedIds);
+  const candidates = DEMO_ACCOUNTS.map((acc, index) => ({
+    id: acc.id,
+    count: totalCleaningsByAccount[acc.id] ?? 0,
+    wasYesterday: previousSet.has(acc.id),
+    index,
+  }));
+
+  // Strict 1-1-1 before 2-2-2 fairness: lowest count first, avoid repeating yesterday's cleaners
+  candidates.sort((a, b) => {
+    if (a.count !== b.count) return a.count - b.count;
+    if (a.wasYesterday !== b.wasYesterday) return a.wasYesterday ? 1 : -1;
+    return a.index - b.index;
+  });
+
+  return candidates.slice(0, CLEANERS_PER_DAY).map((c) => c.id);
+}
+
 export function rollRosterToNextDay(
   roster: SharedCleaningRosterState
 ): SharedCleaningRosterState {
+  // Credit today's assigned cleaners who haven't been incremented yet so they rotate cleanly
+  const nextCounts: Record<string, number> = {
+    ...roster.totalCleaningsByAccount,
+  };
+  for (const id of roster.assignedAccountIds) {
+    if (!roster.completedTodayByAccount[id]) {
+      nextCounts[id] = (nextCounts[id] ?? 0) + 1;
+    }
+  }
+
+  const nextAssigned = pickNextCleaners(nextCounts, roster.assignedAccountIds);
+
   return {
     ...roster,
     dayNumber: roster.dayNumber + 1,
-    timedInTodayAccountIds: [],
-    assignedAccountIds: [],
+    timedInTodayAccountIds: [...nextAssigned],
+    assignedAccountIds: nextAssigned,
     completedTodayByAccount: {},
+    totalCleaningsByAccount: nextCounts,
   };
 }
 

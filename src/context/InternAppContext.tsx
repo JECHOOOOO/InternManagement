@@ -17,7 +17,6 @@ import {
   SAMPLE_DEMO_LEADS,
 } from "@/data/demoData";
 import {
-  areAllAssignedDone,
   assignOnTimeInIfEligible,
   recordCleaningProof,
   removeCleaningProof,
@@ -497,27 +496,23 @@ export function InternAppProvider({ children }: { children: ReactNode }) {
   }, [announce]);
 
   const advanceCleaningDay = useCallback((): { ok: boolean; reason?: string } => {
-    const current = readSnapshot();
-    const roster = current.cleaningRoster;
-    if (roster.assignedAccountIds.length > 0 && !areAllAssignedDone(roster)) {
-      const reason =
-        "Hindi pa pwedeng umusad — hindi pa tapos ang lahat ng nakatask sa paglilinis ngayong araw.";
-      announce(reason);
-      return { ok: false, reason };
-    }
-
-    updateStore((prev) => ({
-      ...prev,
-      timedIn: false,
-      timeInPhotoDataUrl: undefined,
-      cleaningDuty: {
-        reminderTriggeredAt430: false,
-      },
-      cleaningRoster: rollRosterToNextDay(prev.cleaningRoster),
-    }));
+    let nextDayNumber = 2;
+    updateStore((prev) => {
+      const nextRoster = rollRosterToNextDay(prev.cleaningRoster);
+      nextDayNumber = nextRoster.dayNumber;
+      return {
+        ...prev,
+        timedIn: false,
+        timeInPhotoDataUrl: undefined,
+        cleaningDuty: {
+          reminderTriggeredAt430: false,
+        },
+        cleaningRoster: nextRoster,
+      };
+    });
 
     announce(
-      "Bagong araw na — mag-time in at kumuha ng picture para sa rolling attendance."
+      `Day ${nextDayNumber} na — mag-Time in para makita ang bagong nakatakdang cleaners ngayong araw.`
     );
     return { ok: true };
   }, [announce]);
