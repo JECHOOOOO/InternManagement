@@ -5,9 +5,7 @@ import { useSearchParams } from "next/navigation";
 import { Suspense, useMemo, useState } from "react";
 import {
   AlertTriangle,
-  ClipboardCheck,
   History,
-  ShieldCheck,
   Sparkles,
   Wrench,
 } from "lucide-react";
@@ -16,7 +14,6 @@ import { InternDutyActivityLogTab } from "@/components/intern-duty/InternDutyAct
 import { InternDutyProblemTab } from "@/components/intern-duty/InternDutyProblemTab";
 import { InternDutyToolsTab } from "@/components/intern-duty/InternDutyToolsTab";
 import { useInternApp } from "@/context/InternAppContext";
-import { getTodayDutySplit } from "@/lib/cleaningRoster";
 
 type InternDutyTab = "today" | "tools" | "activity-log" | "report-problem";
 
@@ -41,12 +38,6 @@ function InternDutyContent({ initialTab }: { initialTab: InternDutyTab }) {
   } = useInternApp();
 
   const [activeTab, setActiveTab] = useState<InternDutyTab>(initialTab);
-
-  // Split today's 3 locked interns into 2 Cleaners + 1 Inventory Checker
-  const { inventoryChecker } = useMemo(
-    () => getTodayDutySplit(state.cleaningRoster),
-    [state.cleaningRoster]
-  );
 
   const openProblemCount = useMemo(
     () =>
@@ -132,7 +123,7 @@ function InternDutyContent({ initialTab }: { initialTab: InternDutyTab }) {
                   aria-hidden="true"
                 />
                 <h2 className="text-xs font-bold tracking-[0.14em] text-[var(--text-muted)] uppercase">
-                  Today&apos;s Cleaners
+                  Today&apos;s Duty · 3 Cleaners &amp; 1 Checker
                 </h2>
               </div>
               <p className="mt-2.5 text-sm font-semibold text-[var(--text-primary)]">
@@ -140,7 +131,7 @@ function InternDutyContent({ initialTab }: { initialTab: InternDutyTab }) {
               </p>
               <p className="mt-1 text-xs leading-relaxed text-[var(--text-muted)]">
                 Mag-time in muna sa Oras para makasama sa 2:00 PM attendance
-                pool at makita ang Today&apos;s Cleaners.
+                pool at makita ang 3 Cleaners at 1 Checker ngayong araw.
               </p>
               <Link
                 href="/oras"
@@ -150,61 +141,6 @@ function InternDutyContent({ initialTab }: { initialTab: InternDutyTab }) {
               </Link>
             </section>
           )}
-
-          {/* Today's Inventory Checker Card (3rd of the 3 selected interns) */}
-          <section
-            aria-labelledby="todays-checker-heading"
-            className="ashai-card rounded-2xl border border-[var(--border-subtle)] bg-[var(--bg-card)] p-5"
-          >
-            <div className="flex flex-wrap items-center justify-between gap-2">
-              <div className="flex items-center gap-2">
-                <ShieldCheck
-                  className="size-4 text-[var(--accent-amber)]"
-                  aria-hidden="true"
-                />
-                <h2
-                  id="todays-checker-heading"
-                  className="text-xs font-bold tracking-[0.14em] text-[var(--text-muted)] uppercase"
-                >
-                  Today&apos;s Checker (1 of 4)
-                </h2>
-              </div>
-              <span className="inline-flex items-center gap-1 rounded-full bg-[var(--accent-amber-soft)] px-2.5 py-0.5 text-[0.65rem] font-bold text-[var(--accent-amber)]">
-                <ClipboardCheck className="size-3" aria-hidden="true" />
-                <span>Inventory Checker</span>
-              </span>
-            </div>
-
-            {state.cleaningRoster.lockedAt2Pm && inventoryChecker ? (
-              <div className="mt-3 flex items-center gap-3 rounded-xl border border-[var(--border-amber)] bg-[var(--callout-amber-bg)] p-3.5">
-                <div
-                  aria-hidden="true"
-                  className="flex size-10 shrink-0 items-center justify-center rounded-full bg-[var(--accent-amber)] text-xs font-extrabold text-[#07100e]"
-                >
-                  {inventoryChecker.initials}
-                </div>
-                <div className="min-w-0">
-                  <p className="text-sm font-bold text-[var(--text-primary)]">
-                    {inventoryChecker.name}
-                    {inventoryChecker.id === state.accountId ? (
-                      <span className="ml-1.5 rounded-full bg-[var(--accent-teal-soft)] px-2 py-0.5 text-[0.62rem] font-bold text-[var(--accent-teal)]">
-                        Ikaw
-                      </span>
-                    ) : null}
-                  </p>
-                  <p className="text-xs text-[var(--text-muted)]">
-                    Nakatakdang mag-check ngayong araw (kasama sa 4 napili: 3
-                    Cleaners + 1 Checker).
-                  </p>
-                </div>
-              </div>
-            ) : (
-              <p className="mt-3 rounded-xl border border-[var(--border-subtle)] bg-[var(--bg-card-inner)] px-4 py-3 text-xs text-[var(--text-muted)]">
-                Magno-notify sa lahat pagsapit ng 2:00 PM kung sino ang 3
-                Cleaners at 1 Checker.
-              </p>
-            )}
-          </section>
         </div>
       ) : null}
 
