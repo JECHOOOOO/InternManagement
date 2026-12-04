@@ -3,7 +3,11 @@ import type {
   InventoryAdminNotif,
   InventoryBorrowRecord,
   InventoryEmailLog,
+  InventoryProblemReport,
+  InventoryProblemStatus,
+  InventoryProblemType,
   InventoryReminderSlot,
+  InventoryRestockRecord,
   SharedInventoryState,
   StorageDrawer,
 } from "@/types/intern";
@@ -29,6 +33,8 @@ export const INITIAL_INVENTORY_STATE: SharedInventoryState = {
     items: [...d.items],
   })),
   records: [],
+  restockRecords: [],
+  problemReports: [],
   adminNotifications: [],
   emailLogs: [],
   reminderTriggeredAt445: false,
@@ -58,6 +64,12 @@ export function normalizeInventoryState(
       items: [...d.items],
     })),
     records: Array.isArray(raw?.records) ? raw.records : [],
+    restockRecords: Array.isArray(raw?.restockRecords)
+      ? raw.restockRecords
+      : [],
+    problemReports: Array.isArray(raw?.problemReports)
+      ? raw.problemReports
+      : [],
     adminNotifications: Array.isArray(raw?.adminNotifications)
       ? raw.adminNotifications
       : [],
@@ -189,6 +201,7 @@ export function checkoutInventoryItem(
     borrowerEmail: string;
     photoDataUrl: string;
     timeLabel: string;
+    quantity?: number;
   }
 ): SharedInventoryState {
   const drawer = inventory.drawers.find((d) => d.id === params.drawerId);
@@ -196,6 +209,8 @@ export function checkoutInventoryItem(
 
   const trimmedItem = params.itemName.trim();
   if (!trimmedItem) return inventory;
+
+  const qty = params.quantity && params.quantity > 0 ? params.quantity : 1;
 
   const record: InventoryBorrowRecord = {
     id: `inv-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`,
@@ -210,15 +225,16 @@ export function checkoutInventoryItem(
     borrowedAtLabel: params.timeLabel,
     photoDataUrl: params.photoDataUrl,
     status: "borrowed",
+    quantity: qty,
   };
 
   const notif: InventoryAdminNotif = {
     id: `notif-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`,
     type: "checkout",
-    message: `${params.borrowerName} kumuha ng ${trimmedItem} sa ${drawer.storageName} · ${drawer.drawerLabel}`,
+    message: `${params.borrowerName} humiram ng ${trimmedItem}${qty > 1 ? ` (×${qty})` : ""} sa ${drawer.storageName} · ${drawer.drawerLabel}`,
     timeLabel: params.timeLabel,
     qrCode: drawer.qrCode,
-    photoDataUrl: params.photoDataUrl,
+    photoDataUrl: params.photoDataUrl || undefined,
   };
 
   return {
@@ -389,5 +405,161 @@ export function dispatchOverdueEmailForUnreturned(
         ...inventory.adminNotifications,
       ].slice(0, 30),
     },
+  };
+}
+
+export function returnInventoryItemAfterScan(
+  inventory: SharedInventoryState,
+  params: {
+    recordId: string;
+    returnedByName: string;
+    timeLabel: string;
+    returnPhotoDataUrl?: string;
+  }
+): {
+  ok: boolean;
+  returnedRecord?: InventoryBorrowRecord;
+  nextState: SharedInventoryState;
+} {
+  const target = inventory.records.find(
+    (rec) => rec.id === params.recordId && rec.status === "borrowed"
+  );
+  if (!target) {
+    return { ok: false, nextState: inventory };
+  }
+
+  const updatedRecord: InventoryBorrowRecord = {
+    ...target,
+    status: "returned",
+    returnedAtLabel: params.timeLabel,
+    returnPhotoDataUrl: params.returnPhotoDataUrl || target.returnPhotoDataUrl,
+  };
+
+  const notif: InventoryAdminNotif = {
+    id: `notif-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`,
+    type: "return",
+    message: `${params.returnedByName} nagbalik ng ${target.itemName} sa ${target.storageName} · ${target.drawerLabel}`,
+    timeLabel: params.timeLabel,
+    qrCode: target.qrCode,
+    photoDataUrl: params.returnPhotoDataUrl || undefined,
+  };
+
+  return {
+    ok: true,
+    returnedRecord: updatedRecord,
+    nextState: {
+      ...inventory,
+      records: inventory.records.map((rec) =>
+        rec.id === target.id ? updatedRecord : rec
+      ),
+      adminNotifications: [notif, ...inventory.adminNotifications].slice(0, 30),
+    },
+  };
+}
+
+export function restockInventoryItem(
+  inventory: SharedInventoryState,
+  params: {
+    drawerId: string;
+    itemName: string;
+    addedQty: number;
+    restockedByAccountId: string;
+    restockedByName: string;
+    timeLabel: string;
+  }
+): SharedInventoryState {
+  const drawer = inventory.drawers.find((d) => d.id === params.drawerId);
+  if (!drawer) return inventory;
+  const trimmedItem = params.itemName.trim();
+  const qty = Math.max(1, Math.floor(params.addedQty));
+  if (!trimmedItem) return inventory;
+
+  const restockRec: InventoryRestockRecord = {
+    id: `rst-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`,
+    drawerId: drawer.id,
+    storageName: drawer.storageName,
+    drawerLabel: drawer.drawerLabel,
+    qrCode: drawer.qrCode,
+    itemName: trimmedItem,
+    addedQty: qty,
+    restockedByAccountId: params.restockedByAccountId,
+    restockedByName: params.restockedByName,
+    restockedAtLabel: params.timeLabel,
+  };
+
+  const notif: InventoryAdminNotif = {
+    id: `notif-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`,
+    type: "return",
+    message: `${params.restockedByName} nag-restock ng +${qty} ${trimmedItem} sa ${drawer.storageName} · ${drawer.drawerLabel}`,
+    timeLabel: params.timeLabel,
+    qrCode: drawer.qrCode,
+  };
+
+  return {
+    ...inventory,
+    restockRecords: [restockRec, ...inventory.restockRecords].slice(0, 100),
+    adminNotifications: [notif, ...inventory.adminNotifications].slice(0, 30),
+  };
+}
+
+export function addInventoryProblemReport(
+  inventory: SharedInventoryState,
+  params: {
+    type: InventoryProblemType;
+    lockerCode: string;
+    itemName: string;
+    description: string;
+    reportedByAccountId: string;
+    reportedByName: string;
+    timeLabel: string;
+    photoDataUrl?: string;
+  }
+): SharedInventoryState {
+  const report: InventoryProblemReport = {
+    id: `prb-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`,
+    type: params.type,
+    lockerCode: params.lockerCode.trim().toUpperCase() || "OFFICE",
+    itemName: params.itemName.trim(),
+    description: params.description.trim(),
+    reportedByAccountId: params.reportedByAccountId,
+    reportedByName: params.reportedByName,
+    reportedAtLabel: params.timeLabel,
+    photoDataUrl: params.photoDataUrl,
+    status: "open",
+  };
+
+  const typeLabel =
+    params.type === "unreturned"
+      ? "Hindi Naibalik"
+      : params.type === "damaged"
+        ? "May Nasira"
+        : "May Nawala";
+
+  const notif: InventoryAdminNotif = {
+    id: `notif-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`,
+    type: "reminder",
+    message: `[${typeLabel}] ${params.reportedByName} nag-report ng problema sa ${report.itemName} (${report.lockerCode}): ${report.description}`,
+    timeLabel: params.timeLabel,
+    qrCode: report.lockerCode,
+    photoDataUrl: params.photoDataUrl,
+  };
+
+  return {
+    ...inventory,
+    problemReports: [report, ...inventory.problemReports].slice(0, 100),
+    adminNotifications: [notif, ...inventory.adminNotifications].slice(0, 30),
+  };
+}
+
+export function updateInventoryProblemStatus(
+  inventory: SharedInventoryState,
+  reportId: string,
+  status: InventoryProblemStatus
+): SharedInventoryState {
+  return {
+    ...inventory,
+    problemReports: inventory.problemReports.map((rep) =>
+      rep.id === reportId ? { ...rep, status } : rep
+    ),
   };
 }

@@ -106,6 +106,7 @@ export function AppShell({ children }: { children: ReactNode }) {
     if (pathname === "/") return "/dashboard";
     if (pathname.startsWith("/inventory")) return "/inventory";
     if (pathname.startsWith("/stock-count")) return "/stock-count";
+    if (pathname.startsWith("/intern-duty")) return "/intern-duty";
     const found = MOBILE_NAV_ITEMS.find((item) =>
       item.matchPrefixes.some((p) => p !== "/" && pathname.startsWith(p))
     );
@@ -122,6 +123,13 @@ export function AppShell({ children }: { children: ReactNode }) {
         subtitle: n.href,
         href: n.href,
       })),
+      {
+        id: "page-intern-duty",
+        group: "People",
+        title: "Intern Duty · Today, Tools, Activity Log & Report Problem",
+        subtitle: "/intern-duty · Cleaners, Office Tools QR, Activity Log & Problems",
+        href: "/intern-duty",
+      },
       {
         id: "page-stock-count",
         group: "Screens",

@@ -24,11 +24,15 @@ import {
   rollRosterToNextDay,
 } from "@/lib/cleaningRoster";
 import {
+  addInventoryProblemReport,
   checkoutInventoryItem,
   dispatchOverdueEmailForUnreturned,
   getReminderSlotLabel,
+  restockInventoryItem,
+  returnInventoryItemAfterScan,
   returnInventoryItemByQr,
   snoozeInventoryReminderForRecord,
+  updateInventoryProblemStatus,
 } from "@/lib/inventoryStore";
 import {
   clearAccountAndRosterStorage,
@@ -46,6 +50,8 @@ import type {
   ClientLead,
   DemoAppState,
   InternRequestItem,
+  InventoryProblemStatus,
+  InventoryProblemType,
   InventoryReminderSlot,
   LeadStatus,
   WorkAreaOption,
@@ -175,13 +181,34 @@ interface InternAppContextValue {
   checkoutInventory: (
     drawerId: string,
     itemName: string,
-    photoDataUrl: string
+    photoDataUrl: string,
+    quantity?: number
   ) => void;
   returnInventoryByQr: (
     qrCode: string,
     returnPhotoDataUrl: string,
     recordId?: string
   ) => { ok: boolean; error?: string };
+  returnInventoryAfterScan: (
+    recordId: string,
+    returnPhotoDataUrl?: string
+  ) => { ok: boolean };
+  restockInventory: (
+    drawerId: string,
+    itemName: string,
+    addedQty: number
+  ) => void;
+  reportInventoryProblem: (params: {
+    type: InventoryProblemType;
+    lockerCode: string;
+    itemName: string;
+    description: string;
+    photoDataUrl?: string;
+  }) => void;
+  setInventoryProblemStatus: (
+    reportId: string,
+    status: InventoryProblemStatus
+  ) => void;
   triggerInventoryReminder445: (active: boolean) => void;
   triggerInventoryReminderSlot: (slot: InventoryReminderSlot | null) => void;
   snoozeInventoryReminder: (
@@ -569,7 +596,12 @@ export function InternAppProvider({ children }: { children: ReactNode }) {
   }, []);
 
   const checkoutInventory = useCallback(
-    (drawerId: string, itemName: string, photoDataUrl: string) => {
+    (
+      drawerId: string,
+      itemName: string,
+      photoDataUrl: string,
+      quantity?: number
+    ) => {
       const timeLabel = formatCurrentTimeLabel();
       updateStore((prev) => ({
         ...prev,
@@ -581,11 +613,92 @@ export function InternAppProvider({ children }: { children: ReactNode }) {
           borrowerEmail: prev.profile.email,
           photoDataUrl,
           timeLabel,
+          quantity,
+        }),
+      }));
+      announce(`Hiniram ang ${itemName.trim()} (${timeLabel}).`);
+    },
+    [announce]
+  );
+
+  const returnInventoryAfterScan = useCallback(
+    (recordId: string, returnPhotoDataUrl?: string): { ok: boolean } => {
+      const current = readSnapshot();
+      const timeLabel = formatCurrentTimeLabel();
+      const res = returnInventoryItemAfterScan(current.inventory, {
+        recordId,
+        returnedByName: current.profile.fullName,
+        timeLabel,
+        returnPhotoDataUrl,
+      });
+      if (!res.ok) return { ok: false };
+      emitChange({
+        ...current,
+        inventory: res.nextState,
+      });
+      announce(
+        `Naibalik na ang ${res.returnedRecord?.itemName ?? "item"} (${timeLabel}).`
+      );
+      return { ok: true };
+    },
+    [announce]
+  );
+
+  const restockInventory = useCallback(
+    (drawerId: string, itemName: string, addedQty: number) => {
+      const timeLabel = formatCurrentTimeLabel();
+      updateStore((prev) => ({
+        ...prev,
+        inventory: restockInventoryItem(prev.inventory, {
+          drawerId,
+          itemName,
+          addedQty,
+          restockedByAccountId: prev.accountId,
+          restockedByName: prev.profile.fullName,
+          timeLabel,
         }),
       }));
       announce(
-        `Na-notify ang Ash-Ai Admin: kinuha ang ${itemName.trim()} (${timeLabel}).`
+        `Na-restock ang +${Math.max(1, Math.floor(addedQty))} ${itemName.trim()} (${timeLabel}).`
       );
+    },
+    [announce]
+  );
+
+  const reportInventoryProblem = useCallback(
+    (params: {
+      type: InventoryProblemType;
+      lockerCode: string;
+      itemName: string;
+      description: string;
+      photoDataUrl?: string;
+    }) => {
+      const timeLabel = formatCurrentTimeLabel();
+      updateStore((prev) => ({
+        ...prev,
+        inventory: addInventoryProblemReport(prev.inventory, {
+          ...params,
+          reportedByAccountId: prev.accountId,
+          reportedByName: prev.profile.fullName,
+          timeLabel,
+        }),
+      }));
+      announce(`Na-submit ang problem report para sa ${params.itemName.trim()}.`);
+    },
+    [announce]
+  );
+
+  const setInventoryProblemStatus = useCallback(
+    (reportId: string, status: InventoryProblemStatus) => {
+      updateStore((prev) => ({
+        ...prev,
+        inventory: updateInventoryProblemStatus(
+          prev.inventory,
+          reportId,
+          status
+        ),
+      }));
+      announce(`Problem report status updated to ${status}.`);
     },
     [announce]
   );
@@ -851,6 +964,10 @@ export function InternAppProvider({ children }: { children: ReactNode }) {
       autoLockAt2PmIfDue,
       checkoutInventory,
       returnInventoryByQr,
+      returnInventoryAfterScan,
+      restockInventory,
+      reportInventoryProblem,
+      setInventoryProblemStatus,
       triggerInventoryReminder445,
       triggerInventoryReminderSlot,
       snoozeInventoryReminder,
@@ -889,6 +1006,10 @@ export function InternAppProvider({ children }: { children: ReactNode }) {
       autoLockAt2PmIfDue,
       checkoutInventory,
       returnInventoryByQr,
+      returnInventoryAfterScan,
+      restockInventory,
+      reportInventoryProblem,
+      setInventoryProblemStatus,
       triggerInventoryReminder445,
       triggerInventoryReminderSlot,
       snoozeInventoryReminder,

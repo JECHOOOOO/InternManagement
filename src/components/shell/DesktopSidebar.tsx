@@ -10,6 +10,7 @@ import {
   Box,
   ClipboardList,
   Search,
+  Users,
   type LucideIcon,
 } from "lucide-react";
 import { APP_BUILD_TAG } from "@/data/demoData";
@@ -42,6 +43,10 @@ const STOCK_BUYING_LINKS = [
   { href: "/more?q=Stock%20Count", label: "Stock Count Settings" },
 ];
 
+const PEOPLE_LINKS: { href: NavRoute; label: string }[] = [
+  { href: "/intern-duty", label: "Intern Duty" },
+];
+
 export function DesktopSidebar({
   isLight,
   collapsed,
@@ -54,7 +59,8 @@ export function DesktopSidebar({
   const [sidebarSearch, setSidebarSearch] = useState("");
   const [prepareOpen, setPrepareOpen] = useState(false);
   const [stockBuyingOpen, setStockBuyingOpen] = useState(true);
-  const anyExpanded = prepareOpen || stockBuyingOpen;
+  const [peopleOpen, setPeopleOpen] = useState(true);
+  const anyExpanded = prepareOpen || stockBuyingOpen || peopleOpen;
 
   return (
     <aside
@@ -196,6 +202,7 @@ export function DesktopSidebar({
                   const next = !anyExpanded;
                   setPrepareOpen(next);
                   setStockBuyingOpen(next);
+                  setPeopleOpen(next);
                 }}
                 className={`text-xs font-semibold transition ${
                   isLight
@@ -361,6 +368,76 @@ export function DesktopSidebar({
                       const isActive = activeHref === item.href;
                       return (
                         <li key={item.label}>
+                          <Link
+                            href={item.href}
+                            aria-current={isActive ? "page" : undefined}
+                            className={`flex min-h-10 items-center gap-3 rounded-xl px-3.5 py-1.5 text-[0.95rem] transition ${
+                              isActive
+                                ? isLight
+                                  ? "bg-[#17322d] font-bold text-[#f4faf9]"
+                                  : "bg-[#c1d6d0] font-bold text-[#07100e]"
+                                : isLight
+                                  ? "font-semibold text-[#9eb5b0] hover:bg-[#142a26] hover:text-white"
+                                  : "font-semibold text-[#2b3b37] hover:bg-[#cae0da] hover:text-[#07100e]"
+                            }`}
+                          >
+                            <span
+                              aria-hidden="true"
+                              className={`size-1.5 shrink-0 rounded-full ${
+                                isActive
+                                  ? isLight
+                                    ? "bg-[#4dc4b2]"
+                                    : "bg-[#0e7c6b]"
+                                  : isLight
+                                    ? "bg-[#45635d]"
+                                    : "bg-[#a3bab4]"
+                              }`}
+                            />
+                            <span className="truncate">{item.label}</span>
+                          </Link>
+                        </li>
+                      );
+                    })}
+                  </ul>
+                ) : null}
+              </div>
+
+              {/* PEOPLE Section */}
+              <div>
+                <button
+                  type="button"
+                  aria-expanded={peopleOpen}
+                  onClick={() => setPeopleOpen((prev) => !prev)}
+                  className={`flex w-full items-center justify-between gap-2 rounded-lg px-2 py-1.5 text-[0.72rem] font-bold tracking-[0.12em] uppercase transition ${
+                    isLight
+                      ? "text-[#7a948f] hover:text-white"
+                      : "text-[#4f6560] hover:text-[#07100e]"
+                  }`}
+                >
+                  <span className="inline-flex items-center gap-2.5">
+                    <Users
+                      className={`size-4 ${
+                        isLight ? "text-[#4dc4b2]" : "text-[#0e7c6b]"
+                      }`}
+                      aria-hidden="true"
+                    />
+                    <span>People</span>
+                  </span>
+                  <span
+                    aria-hidden="true"
+                    className={`text-[0.65rem] ${
+                      isLight ? "text-[#7a948f]" : "text-[#5a726c]"
+                    }`}
+                  >
+                    {peopleOpen ? "▾" : "▸"}
+                  </span>
+                </button>
+                {peopleOpen ? (
+                  <ul className="mt-1.5 space-y-1">
+                    {PEOPLE_LINKS.map((item) => {
+                      const isActive = activeHref === item.href;
+                      return (
+                        <li key={item.href}>
                           <Link
                             href={item.href}
                             aria-current={isActive ? "page" : undefined}

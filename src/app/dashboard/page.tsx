@@ -5,6 +5,7 @@ import { Suspense, useMemo, useState } from "react";
 import {
   Bell,
   CheckCircle2,
+  ClipboardCheck,
   Clock,
   FilePenLine,
   MessageSquare,
@@ -286,6 +287,29 @@ function DashboardContent() {
             sa opisina
           </span>
         </button>
+
+        <Link
+          href="/intern-duty"
+          className="ashai-card col-span-2 flex items-center justify-between gap-3 rounded-2xl border border-[var(--border-teal)] bg-[var(--bg-card)] p-4 transition hover:bg-[var(--bg-card-hover)]"
+        >
+          <div className="flex items-center gap-3">
+            <ClipboardCheck
+              className="size-5 shrink-0 text-[var(--accent-teal)]"
+              aria-hidden="true"
+            />
+            <div>
+              <span className="block text-base font-bold text-[var(--text-primary)]">
+                Intern Duty
+              </span>
+              <span className="block text-xs text-[var(--text-muted)]">
+                Today · Tools · Activity Log · Report Problem
+              </span>
+            </div>
+          </div>
+          <span className="rounded-full bg-[var(--accent-teal-soft)] px-2.5 py-0.5 text-[0.68rem] font-bold text-[var(--accent-teal)]">
+            People
+          </span>
+        </Link>
 
         <Link
           href="/stock-count?tab=scanner"

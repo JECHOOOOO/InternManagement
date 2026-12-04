@@ -5,7 +5,8 @@ export type NavRoute =
   | "/request"
   | "/more"
   | "/inventory"
-  | "/stock-count";
+  | "/stock-count"
+  | "/intern-duty";
 
 export type WorkAreaOption =
   | "IT"
@@ -168,8 +169,39 @@ export interface InventoryBorrowRecord {
   borrowedAtLabel: string;
   photoDataUrl: string;
   status: "borrowed" | "returned";
+  quantity?: number;
   returnedAtLabel?: string;
   returnPhotoDataUrl?: string;
+}
+
+export interface InventoryRestockRecord {
+  id: string;
+  drawerId: string;
+  storageName: string;
+  drawerLabel: string;
+  qrCode: string;
+  itemName: string;
+  addedQty: number;
+  restockedByAccountId: string;
+  restockedByName: string;
+  restockedAtLabel: string;
+}
+
+export type InventoryProblemType = "unreturned" | "damaged" | "missing";
+
+export type InventoryProblemStatus = "open" | "under_review" | "resolved";
+
+export interface InventoryProblemReport {
+  id: string;
+  type: InventoryProblemType;
+  lockerCode: string;
+  itemName: string;
+  description: string;
+  reportedByAccountId: string;
+  reportedByName: string;
+  reportedAtLabel: string;
+  photoDataUrl?: string;
+  status: InventoryProblemStatus;
 }
 
 export interface InventoryEmailLog {
@@ -200,6 +232,8 @@ export interface InventoryAdminNotif {
 export interface SharedInventoryState {
   drawers: StorageDrawer[];
   records: InventoryBorrowRecord[];
+  restockRecords: InventoryRestockRecord[];
+  problemReports: InventoryProblemReport[];
   adminNotifications: InventoryAdminNotif[];
   emailLogs: InventoryEmailLog[];
   reminderTriggeredAt445: boolean;
