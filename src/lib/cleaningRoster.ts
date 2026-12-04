@@ -15,11 +15,14 @@ import type {
  * 2-2-2 before any 3, etc.). Attendance is collected before 2:00 PM and locked at 2:00 PM.
  */
 
+export type DailyDutyRole = "cleaner" | "inventory_checker";
+
 export interface TodayCleanerEntry {
   id: string;
   name: string;
   initials: string;
   done: boolean;
+  role: DailyDutyRole;
 }
 
 export function isAtOrPast2Pm(now: Date = new Date()): boolean {
@@ -27,21 +30,34 @@ export function isAtOrPast2Pm(now: Date = new Date()): boolean {
 }
 
 /**
- * Public view of today's assigned cleaners only.
+ * Public view of today's 3 assigned duty interns (2 Cleaners + 1 Inventory Checker).
  * Intentionally excludes rotation counts, 1-1-1/2-2-2 tiers, and future schedules.
  */
 export function getTodayCleaners(
   roster: SharedCleaningRosterState
 ): TodayCleanerEntry[] {
-  return roster.assignedAccountIds.map((accountId) => {
+  return roster.assignedAccountIds.map((accountId, index) => {
     const account = DEMO_ACCOUNTS.find((acc) => acc.id === accountId);
     return {
       id: accountId,
       name: account?.profile.fullName ?? accountId,
       initials: account?.profile.initials ?? "IN",
       done: Boolean(roster.completedTodayByAccount[accountId]),
+      role: index < 2 ? "cleaner" : "inventory_checker",
     };
   });
+}
+
+export function getTodayDutySplit(roster: SharedCleaningRosterState): {
+  cleaners: TodayCleanerEntry[];
+  inventoryChecker: TodayCleanerEntry | null;
+} {
+  const all = getTodayCleaners(roster);
+  return {
+    cleaners: all.filter((entry) => entry.role === "cleaner"),
+    inventoryChecker:
+      all.find((entry) => entry.role === "inventory_checker") ?? null,
+  };
 }
 
 export function areAllAssignedDone(roster: SharedCleaningRosterState): boolean {

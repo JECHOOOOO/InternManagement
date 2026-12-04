@@ -49,10 +49,11 @@ export function TodayCleanersCard({
 }: TodayCleanersCardProps) {
   const [photoError, setPhotoError] = useState<string | null>(null);
 
-  const cleaners = getTodayCleaners(roster);
-  const isAssignedToMeToday = roster.assignedAccountIds.includes(
-    currentAccountId
+  const dutyEntries = getTodayCleaners(roster);
+  const myEntryToday = dutyEntries.find(
+    (entry) => entry.id === currentAccountId
   );
+  const isAssignedToMeToday = Boolean(myEntryToday);
   const myProofToday = roster.completedTodayByAccount[currentAccountId];
 
   // Automatically lock & reveal at 2:00 PM if timed in and not yet locked
@@ -131,7 +132,7 @@ export function TodayCleanersCard({
             id="today-cleaners-heading"
             className="text-[0.68rem] font-bold tracking-[0.12em] text-[var(--text-muted)] uppercase"
           >
-            Nakatakdang cleaners ngayon
+            Nakatakdang duty ngayon · 2 Cleaners &amp; 1 Inventory Checker
           </h2>
         </div>
 
@@ -157,24 +158,27 @@ export function TodayCleanersCard({
 
       {!roster.lockedAt2Pm ? (
         <p className="mt-2 text-xs leading-relaxed text-[var(--text-muted)]">
-          Kinokolekta pa ang attendance — lalabas ang final cleaners pagsapit
-          ng 2:00 PM.
+          Kinokolekta pa ang attendance — lalabas ang 2 cleaners at 1 inventory
+          checker pagsapit ng 2:00 PM.
         </p>
-      ) : cleaners.length === 0 ? (
+      ) : dutyEntries.length === 0 ? (
         <p className="mt-2 text-xs text-[var(--text-muted)]">
-          Wala pang nakatakdang cleaners ngayong araw.
+          Wala pang nakatakdang duty ngayong araw.
         </p>
       ) : (
         <ul className="mt-2.5 flex flex-wrap items-center gap-2">
-          {cleaners.map((cleaner) => {
-            const isMe = cleaner.id === currentAccountId;
+          {dutyEntries.map((entry) => {
+            const isMe = entry.id === currentAccountId;
+            const isChecker = entry.role === "inventory_checker";
             return (
               <li
-                key={cleaner.id}
+                key={entry.id}
                 className={`inline-flex items-center gap-1.5 rounded-full border px-2.5 py-1 text-xs font-medium ${
                   isMe
                     ? "border-[var(--border-teal)] bg-[var(--accent-teal-soft)] text-[var(--text-primary)]"
-                    : "border-[var(--border-subtle)] bg-[var(--bg-card-inner)] text-[var(--text-secondary)]"
+                    : isChecker
+                      ? "border-[var(--border-amber)] bg-[var(--callout-amber-bg)] text-[var(--text-primary)]"
+                      : "border-[var(--border-subtle)] bg-[var(--bg-card-inner)] text-[var(--text-secondary)]"
                 }`}
               >
                 <span
@@ -182,20 +186,31 @@ export function TodayCleanersCard({
                   className={`flex size-4 shrink-0 items-center justify-center rounded-full text-[0.58rem] font-bold ${
                     isMe
                       ? "bg-[var(--accent-teal)] text-[var(--accent-teal-ink)]"
+                      : isChecker
+                        ? "bg-[var(--accent-amber)] text-[#07100e]"
+                        : "bg-[var(--bg-pill)] text-[var(--text-muted)]"
+                  }`}
+                >
+                  {entry.initials}
+                </span>
+                <span className={isMe ? "font-semibold" : ""}>
+                  {entry.name}
+                </span>
+                <span
+                  className={`rounded-full px-1.5 py-0.2 text-[0.6rem] font-bold ${
+                    isChecker
+                      ? "bg-[var(--accent-amber-soft)] text-[var(--accent-amber)]"
                       : "bg-[var(--bg-pill)] text-[var(--text-muted)]"
                   }`}
                 >
-                  {cleaner.initials}
-                </span>
-                <span className={isMe ? "font-semibold" : ""}>
-                  {cleaner.name}
+                  {isChecker ? "Inventory Checker" : "Cleaner"}
                 </span>
                 {isMe ? (
                   <span className="text-[0.65rem] font-semibold text-[var(--accent-teal)]">
                     (Ikaw)
                   </span>
                 ) : null}
-                {cleaner.done ? (
+                {entry.done ? (
                   <CheckCircle2
                     className="size-3 text-[var(--accent-teal)]"
                     aria-label="Tapos na"
@@ -220,11 +235,14 @@ export function TodayCleanersCard({
             />
             <div className="min-w-0">
               <p className="text-xs font-extrabold text-[var(--accent-amber)]">
-                Simulan na maglinis
+                {myEntryToday?.role === "inventory_checker"
+                  ? "Simulan na ang inventory check"
+                  : "Simulan na maglinis"}
               </p>
               <p className="mt-0.5 text-[0.72rem] leading-relaxed text-[var(--text-secondary)]">
-                Pagkatapos maglinis, kumuha ng picture para ma-check kung
-                nakapaglinis na.
+                {myEntryToday?.role === "inventory_checker"
+                  ? "I-check ang mga gamit sa office lockers/shelves at kumuha ng picture pagkatapos."
+                  : "Pagkatapos maglinis, kumuha ng picture para ma-check kung nakapaglinis na."}
               </p>
             </div>
           </div>
