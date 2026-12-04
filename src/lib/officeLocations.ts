@@ -312,25 +312,33 @@ function normalizeStickerToken(raw: string): string {
     .replace(/\s+/g, "");
 }
 
+function compactCode(raw: string): string {
+  return normalizeStickerToken(raw).replace(/[^A-Z0-9]/g, "");
+}
+
 /**
- * Matches shelf/locker QR codes (e.g. OF3-L1A, OF4-S2D, OF1) or item codes (e.g. MSC-0012, TOL-0001).
+ * Matches shelf/locker QR codes (e.g. OF3-L1A, OF3L1A, OF3-L1-A, OF3-L1, OF4-S2D, OF1)
+ * or item codes (e.g. MSC-0012, TOL-0001), prioritizing exact QR/code matches before name search.
  */
 export function findOfficeLocationByCode(
   query: string
 ): ScannedLocationMatch | null {
   const token = normalizeStickerToken(query);
-  if (!token) return null;
+  const compact = compactCode(query);
+  if (!token || !compact) return null;
 
+  // Pass 1: Exact section or compartment QR code match (hyphen-insensitive)
   for (const sec of OFFICE_SECTIONS) {
-    if (normalizeStickerToken(sec.qrCode) === token || sec.id === token) {
+    if (compactCode(sec.qrCode) === compact || sec.id === compact) {
       return { kind: "section", section: sec };
     }
 
     for (const unit of sec.units) {
       for (const comp of unit.compartments) {
-        const compToken = normalizeStickerToken(comp.qrCode);
-        const dashedToken = compToken.replace(/([0-9])([A-Z])$/, "$1-$2");
-        if (compToken === token || dashedToken === token) {
+        if (
+          compactCode(comp.qrCode) === compact ||
+          compactCode(comp.id) === compact
+        ) {
           return {
             kind: "compartment",
             section: sec,
@@ -338,10 +346,37 @@ export function findOfficeLocationByCode(
             compartment: comp,
           };
         }
+      }
+    }
+  }
+
+  // Pass 2: Locker/Shelf unit match without compartment letter (e.g. "OF3-L1" or "OF4-S2")
+  for (const sec of OFFICE_SECTIONS) {
+    for (const unit of sec.units) {
+      if (
+        compactCode(unit.id) === compact ||
+        compactCode(`${sec.id}${unit.name}`) === compact
+      ) {
+        const defaultComp =
+          unit.compartments.find((c) => c.count > 0) ?? unit.compartments[0];
+        if (defaultComp) {
+          return {
+            kind: "compartment",
+            section: sec,
+            unitName: unit.name,
+            compartment: defaultComp,
+          };
+        }
+      }
+    }
+  }
+
+  // Pass 3: Exact item code match across all sections and compartments
+  for (const sec of OFFICE_SECTIONS) {
+    for (const unit of sec.units) {
+      for (const comp of unit.compartments) {
         const matchedItem = comp.items.find(
-          (i) =>
-            normalizeStickerToken(i.code) === token ||
-            i.name.toUpperCase().includes(token)
+          (i) => compactCode(i.code) === compact
         );
         if (matchedItem) {
           return {
@@ -356,9 +391,38 @@ export function findOfficeLocationByCode(
     }
 
     const matchedDirect = sec.directItems.find(
-      (i) =>
-        normalizeStickerToken(i.code) === token ||
-        i.name.toUpperCase().includes(token)
+      (i) => compactCode(i.code) === compact
+    );
+    if (matchedDirect) {
+      return {
+        kind: "section",
+        section: sec,
+        matchedItemCode: matchedDirect.code,
+      };
+    }
+  }
+
+  // Pass 4: Fallback item name substring match
+  for (const sec of OFFICE_SECTIONS) {
+    for (const unit of sec.units) {
+      for (const comp of unit.compartments) {
+        const matchedItem = comp.items.find((i) =>
+          i.name.toUpperCase().includes(token)
+        );
+        if (matchedItem) {
+          return {
+            kind: "compartment",
+            section: sec,
+            unitName: unit.name,
+            compartment: comp,
+            matchedItemCode: matchedItem.code,
+          };
+        }
+      }
+    }
+
+    const matchedDirect = sec.directItems.find((i) =>
+      i.name.toUpperCase().includes(token)
     );
     if (matchedDirect) {
       return {

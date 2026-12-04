@@ -129,20 +129,6 @@ export function InternDutyToolsTab() {
     return entries;
   }, [state.inventory.drawers]);
 
-  const itemSearchResults = useMemo(() => {
-    const q = itemSearch.trim().toLowerCase();
-    if (!q) return [];
-    return searchableItems
-      .filter(
-        ({ item, locationLabel }) =>
-          item.name.toLowerCase().includes(q) ||
-          item.code.toLowerCase().includes(q) ||
-          item.locationCode.toLowerCase().includes(q) ||
-          locationLabel.toLowerCase().includes(q)
-      )
-      .slice(0, 12);
-  }, [itemSearch, searchableItems]);
-
   const resolvePanel = useCallback(
     (target: ActiveSelection) => {
       if (target.kind === "section") {
@@ -187,6 +173,51 @@ export function InternDutyToolsTab() {
     },
     [state.inventory.drawers]
   );
+
+  const itemSearchResults = useMemo(() => {
+    const q = itemSearch.trim().toLowerCase();
+    const compactQ = q.replace(/[^a-z0-9]/g, "");
+    if (!q) return [];
+
+    // Check if query matches a locker/section QR code directly
+    const directQrMatch = findOfficeLocationByCode(q);
+    const matchedItems = searchableItems
+      .filter(({ item, locationLabel }) => {
+        const compactCodeStr = item.code.toLowerCase().replace(/[^a-z0-9]/g, "");
+        const compactLocStr = item.locationCode
+          .toLowerCase()
+          .replace(/[^a-z0-9]/g, "");
+        return (
+          item.name.toLowerCase().includes(q) ||
+          item.code.toLowerCase().includes(q) ||
+          item.locationCode.toLowerCase().includes(q) ||
+          locationLabel.toLowerCase().includes(q) ||
+          (compactQ.length >= 2 &&
+            (compactCodeStr.includes(compactQ) ||
+              compactLocStr.includes(compactQ)))
+        );
+      })
+      .slice(0, 12);
+
+    if (matchedItems.length === 0 && directQrMatch) {
+      const panel = resolvePanel(directQrMatch);
+      return [
+        {
+          item: {
+            code: panel.qrCode,
+            name: panel.subheading,
+            locationCode: panel.qrCode,
+            qtyLabel: `${panel.totalCount} items`,
+          },
+          drawerId: panel.drawer?.id ?? panel.qrCode,
+          locationLabel: `Locker / Section · ${panel.heading}`,
+          selection: directQrMatch,
+        },
+      ];
+    }
+
+    return matchedItems;
+  }, [itemSearch, searchableItems, resolvePanel]);
 
   const previewPanel = useMemo(
     () => (previewSelection ? resolvePanel(previewSelection) : null),
