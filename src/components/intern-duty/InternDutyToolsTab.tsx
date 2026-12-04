@@ -11,6 +11,7 @@ import {
   PackagePlus,
   QrCode,
   ScanLine,
+  X,
 } from "lucide-react";
 import { AccessibleModal } from "@/components/AccessibleModal";
 import { LiveQrScanner } from "@/components/inventory/LiveQrScanner";
@@ -47,13 +48,9 @@ export function InternDutyToolsTab() {
     restockInventory,
   } = useInternApp();
 
-  // Read-only preview selection (below the scanner)
-  const [previewSelection, setPreviewSelection] = useState<ActiveSelection>({
-    kind: "compartment",
-    section: OFFICE_SECTIONS[2], // OF3 · Section 3
-    unitName: OFFICE_SECTIONS[2].units[0].name,
-    compartment: OFFICE_SECTIONS[2].units[0].compartments[0], // OF3-L1A
-  });
+  // Read-only preview selection (null by default — click a locker/section to preview, click again to hide)
+  const [previewSelection, setPreviewSelection] =
+    useState<ActiveSelection | null>(null);
 
   // Top Big QR Scan button -> opens modal containing Scanner + Borrow / Return / Restock
   const [scanModalOpen, setScanModalOpen] = useState(false);
@@ -126,7 +123,7 @@ export function InternDutyToolsTab() {
   );
 
   const previewPanel = useMemo(
-    () => resolvePanel(previewSelection),
+    () => (previewSelection ? resolvePanel(previewSelection) : null),
     [resolvePanel, previewSelection]
   );
 
@@ -599,17 +596,32 @@ export function InternDutyToolsTab() {
                 className="size-3.5 text-[var(--accent-teal)]"
                 aria-hidden="true"
               />
-              <span>Office Map &amp; Sections Preview (Read-Only)</span>
+              <span>
+                Pindutin ang locker (A, B, C) o section para makita ang mapa at
+                laman — pindutin ulit para itago
+              </span>
             </span>
           </div>
         </div>
 
-        <div className="grid grid-cols-1 gap-5 lg:grid-cols-[20rem_minmax(0,1fr)] lg:items-start">
+        <div
+          className={`grid grid-cols-1 gap-5 ${
+            previewPanel
+              ? "lg:grid-cols-[20rem_minmax(0,1fr)] lg:items-start"
+              : ""
+          }`}
+        >
           {/* LEFT: OF1–OF4 Sections & Lockers Preview */}
-          <div className="space-y-3">
+          <div
+            className={
+              previewPanel
+                ? "space-y-3"
+                : "grid grid-cols-1 gap-3 md:grid-cols-2 md:items-start"
+            }
+          >
             {OFFICE_SECTIONS.map((sec) => {
               const isSectionSelected =
-                previewSelection.kind === "section" &&
+                previewSelection?.kind === "section" &&
                 previewSelection.section.id === sec.id;
               return (
                 <section
@@ -623,7 +635,11 @@ export function InternDutyToolsTab() {
                   <button
                     type="button"
                     onClick={() =>
-                      setPreviewSelection({ kind: "section", section: sec })
+                      setPreviewSelection((prev) =>
+                        prev?.kind === "section" && prev.section.id === sec.id
+                          ? null
+                          : { kind: "section", section: sec }
+                      )
                     }
                     className="flex w-full items-center justify-between gap-2 text-left"
                   >
@@ -654,19 +670,24 @@ export function InternDutyToolsTab() {
                           <div className="flex flex-wrap items-center gap-1.5">
                             {unit.compartments.map((comp) => {
                               const isCompSelected =
-                                previewSelection.kind === "compartment" &&
+                                previewSelection?.kind === "compartment" &&
                                 previewSelection.compartment.id === comp.id;
                               return (
                                 <button
                                   key={comp.id}
                                   type="button"
                                   onClick={() =>
-                                    setPreviewSelection({
-                                      kind: "compartment",
-                                      section: sec,
-                                      unitName: unit.name,
-                                      compartment: comp,
-                                    })
+                                    setPreviewSelection((prev) =>
+                                      prev?.kind === "compartment" &&
+                                      prev.compartment.id === comp.id
+                                        ? null
+                                        : {
+                                            kind: "compartment",
+                                            section: sec,
+                                            unitName: unit.name,
+                                            compartment: comp,
+                                          }
+                                    )
                                   }
                                   className={`inline-flex min-h-7 items-center gap-1 rounded-full border px-2.5 py-0.5 text-xs font-bold transition ${
                                     isCompSelected
@@ -693,25 +714,36 @@ export function InternDutyToolsTab() {
             })}
           </div>
 
-          {/* RIGHT: Office Location Map + Read-Only WHAT IS HERE Preview */}
-          <section className="ashai-card space-y-4 rounded-2xl border border-[var(--border-subtle)] bg-[var(--bg-card)] p-5">
-            <div className="flex flex-wrap items-start justify-between gap-2">
-              <div>
-                <h2 className="text-2xl font-extrabold tracking-tight text-[var(--text-primary)]">
-                  {previewPanel.heading}
-                </h2>
-                <p className="mt-0.5 text-xs font-medium text-[var(--text-muted)]">
-                  {previewPanel.subheading}
-                </p>
+          {/* RIGHT: Toggleable Office Location Map + Read-Only WHAT IS HERE Preview */}
+          {previewPanel ? (
+            <section className="ashai-card space-y-4 rounded-2xl border border-[var(--border-teal)] bg-[var(--bg-card)] p-5">
+              <div className="flex flex-wrap items-start justify-between gap-2">
+                <div>
+                  <h2 className="text-2xl font-extrabold tracking-tight text-[var(--text-primary)]">
+                    {previewPanel.heading}
+                  </h2>
+                  <p className="mt-0.5 text-xs font-medium text-[var(--text-muted)]">
+                    {previewPanel.subheading}
+                  </p>
+                </div>
+                <div className="flex items-center gap-2">
+                  <span className="inline-flex items-center gap-1 rounded-full border border-[var(--border-subtle)] bg-[var(--bg-card-inner)] px-2.5 py-1 text-[0.68rem] font-semibold text-[var(--text-muted)]">
+                    <QrCode
+                      className="size-3 text-[var(--accent-teal)]"
+                      aria-hidden="true"
+                    />
+                    <span>{previewPanel.qrCode} · Preview</span>
+                  </span>
+                  <button
+                    type="button"
+                    onClick={() => setPreviewSelection(null)}
+                    aria-label="Itago ang preview"
+                    className="inline-flex size-8 items-center justify-center rounded-lg border border-[var(--border-control)] text-[var(--text-muted)] hover:text-[var(--text-primary)]"
+                  >
+                    <X className="size-4" aria-hidden="true" />
+                  </button>
+                </div>
               </div>
-              <span className="inline-flex items-center gap-1 rounded-full border border-[var(--border-subtle)] bg-[var(--bg-card-inner)] px-2.5 py-1 text-[0.68rem] font-semibold text-[var(--text-muted)]">
-                <QrCode
-                  className="size-3 text-[var(--accent-teal)]"
-                  aria-hidden="true"
-                />
-                <span>{previewPanel.qrCode} · Preview</span>
-              </span>
-            </div>
 
             {/* Office Location Map with Red Pin */}
             <div className="relative overflow-hidden rounded-xl border border-[var(--border-subtle)] bg-white p-2">
@@ -816,7 +848,8 @@ export function InternDutyToolsTab() {
                 </ul>
               )}
             </div>
-          </section>
+            </section>
+          ) : null}
         </div>
       </div>
     </div>
