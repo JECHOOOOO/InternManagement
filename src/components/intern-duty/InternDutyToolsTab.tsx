@@ -247,26 +247,12 @@ export function InternDutyToolsTab() {
       <button
         type="button"
         onClick={openScanModal}
-        className="ashai-tap-target group flex w-full items-center justify-between gap-4 rounded-2xl border-2 border-[var(--accent-teal)] bg-[var(--accent-teal)] px-6 py-5 text-left text-[var(--accent-teal-ink)] shadow-sm transition hover:bg-[var(--accent-teal-hover)]"
+        className="ashai-tap-target group flex w-full items-center justify-center gap-3 rounded-2xl border-2 border-[var(--accent-teal)] bg-[var(--accent-teal)] px-6 py-4 text-[var(--accent-teal-ink)] shadow-sm transition hover:bg-[var(--accent-teal-hover)]"
       >
-        <div className="flex items-center gap-4">
-          <div className="flex size-12 shrink-0 items-center justify-center rounded-xl bg-black/15">
-            <ScanLine className="size-6" aria-hidden="true" />
-          </div>
-          <div>
-            <span className="block text-lg font-extrabold tracking-tight">
-              Scan QR ng Locker
-            </span>
-            <span className="mt-0.5 block text-xs font-semibold opacity-85">
-              Pindutin para buksan ang QR scanner o mag-search ng code — Borrow ·
-              Return · Restock
-            </span>
-          </div>
-        </div>
-        <QrCode
-          className="size-7 shrink-0 opacity-85 transition-transform group-hover:scale-105"
-          aria-hidden="true"
-        />
+        <ScanLine className="size-6 shrink-0" aria-hidden="true" />
+        <span className="text-lg font-extrabold tracking-wide uppercase">
+          SCAN QR
+        </span>
       </button>
 
       {/* SCANNER + POST-SCAN (BORROW / RETURN / RESTOCK) MODAL */}
