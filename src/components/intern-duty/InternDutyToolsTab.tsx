@@ -10,9 +10,8 @@ import {
   Eye,
   PackagePlus,
   QrCode,
-  ScanLine,
+  X,
 } from "lucide-react";
-import { AccessibleModal } from "@/components/AccessibleModal";
 import { LiveQrScanner } from "@/components/inventory/LiveQrScanner";
 import { useInternApp } from "@/context/InternAppContext";
 import {
@@ -47,14 +46,15 @@ export function InternDutyToolsTab() {
     restockInventory,
   } = useInternApp();
 
-  const [selection, setSelection] = useState<ActiveSelection>({
-    kind: "section",
-    section: OFFICE_SECTIONS[0], // Start on OF1 overview; scanner appears after picking locker A/B/C
+  // Read-only preview selection (below the scanner)
+  const [previewSelection, setPreviewSelection] = useState<ActiveSelection>({
+    kind: "compartment",
+    section: OFFICE_SECTIONS[2], // OF3 · Section 3
+    unitName: OFFICE_SECTIONS[2].units[0].name,
+    compartment: OFFICE_SECTIONS[2].units[0].compartments[0], // OF3-L1A
   });
-  const [hasPickedCompartment, setHasPickedCompartment] = useState(false);
 
-  // Single unified Scan -> (Borrow | Return | Restock) modal
-  const [scanModalOpen, setScanModalOpen] = useState(false);
+  // Top Scanner state -> reveals Borrow / Return / Restock once a QR/code is scanned
   const [scanError, setScanError] = useState<string | null>(null);
   const [scannedTarget, setScannedTarget] = useState<ActiveSelection | null>(
     null
@@ -123,9 +123,9 @@ export function InternDutyToolsTab() {
     [state.inventory.drawers]
   );
 
-  const viewPanel = useMemo(
-    () => resolvePanel(selection),
-    [resolvePanel, selection]
+  const previewPanel = useMemo(
+    () => resolvePanel(previewSelection),
+    [resolvePanel, previewSelection]
   );
 
   const scannedPanel = useMemo(
@@ -162,32 +162,21 @@ export function InternDutyToolsTab() {
     const match = findOfficeLocationByCode(cleaned);
     if (!match) {
       setScanError(
-        `Hindi nakita ang locker code "${cleaned}". Subukan ang OF3-L1A, OF1, OF4-S2D, o OF2.`
+        `Hindi nakita ang locker code "${cleaned}". Subukan ang OF3-L1A, OF4-S2D, OF1, o OF2.`
       );
       return;
     }
     setScanError(null);
-    setSelection(match);
-    setHasPickedCompartment(true);
+    setPreviewSelection(match);
     setScannedTarget(match);
     setLockerAction("choose");
     setActionFeedback(null);
   }, []);
 
-  const openUnifiedScanModal = () => {
-    setScanError(null);
+  const clearScannedLocker = () => {
     setScannedTarget(null);
     setLockerAction("choose");
     setActionFeedback(null);
-    setScanModalOpen(true);
-  };
-
-  const closeUnifiedScanModal = () => {
-    setScanModalOpen(false);
-    setScannedTarget(null);
-    setLockerAction("choose");
-    setActionFeedback(null);
-    setScanError(null);
   };
 
   const openBorrowStep = () => {
@@ -220,12 +209,12 @@ export function InternDutyToolsTab() {
       return;
     }
     checkoutInventory(scannedPanel.drawer.id, finalItem, "", borrowQty);
-    closeUnifiedScanModal();
+    clearScannedLocker();
   };
 
   const handleConfirmReturn = (recordId: string) => {
     returnInventoryAfterScan(recordId);
-    closeUnifiedScanModal();
+    clearScannedLocker();
   };
 
   const handleConfirmRestock = (e: React.FormEvent) => {
@@ -240,299 +229,57 @@ export function InternDutyToolsTab() {
       return;
     }
     restockInventory(scannedPanel.drawer.id, finalItem, restockQty);
-    closeUnifiedScanModal();
+    clearScannedLocker();
   };
 
   return (
-    <div className="space-y-4">
-      {/* Top Bar: Office Only Badge + Read-Only Hint */}
-      <div className="ashai-card flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-[var(--border-subtle)] bg-[var(--bg-card)] p-4">
-        <div className="flex flex-wrap items-center gap-2.5">
-          <span className="inline-flex items-center gap-1.5 rounded-full border border-[var(--text-primary)] bg-[var(--text-primary)] px-3.5 py-1 text-xs font-extrabold text-[var(--bg-card)]">
-            <span>Office</span>
-            <span className="opacity-75">{officeTotalCount}</span>
-          </span>
-          <span className="inline-flex items-center gap-1.5 rounded-full border border-[var(--border-subtle)] bg-[var(--bg-card-inner)] px-3 py-1 text-xs font-semibold text-[var(--text-muted)]">
-            <Eye className="size-3.5 text-[var(--accent-teal)]" aria-hidden="true" />
-            <span>
-              Read-only · Pumili muna ng locker at A, B, C para lumabas ang Scan
-            </span>
-          </span>
-        </div>
-      </div>
+    <div className="space-y-6">
+      {/* 1. PRIMARY: LIVE QR SCANNER + MANUAL CODE SEARCH BAR */}
+      <div className="mx-auto max-w-xl space-y-4">
+        <LiveQrScanner onCodeDetected={handleCodeDetected} />
 
-      {/* Main 2-Column Layout: Sections & Lockers (Left) + Map & Read-Only Items (Right) */}
-      <div className="grid grid-cols-1 gap-5 lg:grid-cols-[20rem_minmax(0,1fr)] lg:items-start">
-        {/* LEFT: OF1–OF4 Sections & Lockers */}
-        <div className="space-y-3">
-          {OFFICE_SECTIONS.map((sec) => {
-            const isSectionSelected =
-              selection.kind === "section" && selection.section.id === sec.id;
-            return (
-              <section
-                key={sec.id}
-                className={`ashai-card rounded-2xl border bg-[var(--bg-card)] p-4 transition ${
-                  isSectionSelected
-                    ? "border-[var(--border-teal)]"
-                    : "border-[var(--border-subtle)]"
-                }`}
-              >
-                <button
-                  type="button"
-                  onClick={() => {
-                    setSelection({ kind: "section", section: sec });
-                    setHasPickedCompartment(sec.units.length === 0);
-                  }}
-                  className="flex w-full items-center justify-between gap-2 text-left"
+        {scanError ? (
+          <p
+            role="alert"
+            className="flex items-center gap-1.5 rounded-xl border border-[var(--accent-danger)]/40 bg-[var(--bg-card)] px-3.5 py-2.5 text-xs font-semibold text-[var(--accent-danger)]"
+          >
+            <AlertCircle className="size-4 shrink-0" aria-hidden="true" />
+            <span>{scanError}</span>
+          </p>
+        ) : null}
+
+        {/* POST-SCAN ACTION PANEL: BORROW / RETURN / RESTOCK */}
+        {scannedPanel ? (
+          <section
+            aria-labelledby="scanned-locker-heading"
+            className="ashai-card space-y-4 rounded-2xl border border-[var(--border-teal)] bg-[var(--bg-card)] p-5"
+          >
+            <div className="flex items-start justify-between gap-3">
+              <div>
+                <p className="text-[0.65rem] font-bold tracking-[0.14em] text-[var(--accent-teal)] uppercase">
+                  Na-scan na Locker
+                </p>
+                <h2
+                  id="scanned-locker-heading"
+                  className="mt-0.5 text-xl font-extrabold text-[var(--text-primary)]"
                 >
-                  <div className="flex items-center gap-2">
-                    <span className="text-sm font-extrabold text-[var(--text-primary)]">
-                      {sec.title}
-                    </span>
-                    <span className="text-xs font-bold text-[var(--text-muted)]">
-                      {sec.totalCount}
-                    </span>
-                  </div>
-                </button>
-
-                {sec.units.length === 0 ? (
-                  <p className="mt-2.5 text-xs text-[var(--text-muted)]">
-                    No shelves, lockers or tables in this section.
-                  </p>
-                ) : (
-                  <div className="mt-3 space-y-2.5">
-                    {sec.units.map((unit) => (
-                      <div
-                        key={unit.name}
-                        className="flex flex-wrap items-center gap-2"
-                      >
-                        <span className="w-[4.5rem] shrink-0 text-xs font-semibold text-[var(--text-secondary)]">
-                          {unit.name}
-                        </span>
-                        <div className="flex flex-wrap items-center gap-1.5">
-                          {unit.compartments.map((comp) => {
-                            const isCompSelected =
-                              selection.kind === "compartment" &&
-                              selection.compartment.id === comp.id;
-                            return (
-                              <button
-                                key={comp.id}
-                                type="button"
-                                onClick={() => {
-                                  setSelection({
-                                    kind: "compartment",
-                                    section: sec,
-                                    unitName: unit.name,
-                                    compartment: comp,
-                                  });
-                                  setHasPickedCompartment(true);
-                                }}
-                                className={`inline-flex min-h-7 items-center gap-1 rounded-full border px-2.5 py-0.5 text-xs font-bold transition ${
-                                  isCompSelected
-                                    ? "border-[var(--accent-teal)] bg-[var(--accent-teal)] text-[var(--accent-teal-ink)]"
-                                    : comp.count > 0
-                                      ? "border-[var(--border-control)] bg-[var(--bg-card-inner)] text-[var(--text-primary)] hover:border-[var(--accent-teal)]"
-                                      : "border-[var(--border-subtle)] bg-transparent text-[var(--text-muted)] hover:border-[var(--border-control)]"
-                                }`}
-                              >
-                                <span>{comp.letter}</span>
-                                <span className="font-normal opacity-75">
-                                  {comp.count}
-                                </span>
-                              </button>
-                            );
-                          })}
-                        </div>
-                      </div>
-                    ))}
-                  </div>
-                )}
-              </section>
-            );
-          })}
-        </div>
-
-        {/* RIGHT: Office Location Map + Read-Only WHAT IS HERE */}
-        <section className="ashai-card space-y-4 rounded-2xl border border-[var(--border-subtle)] bg-[var(--bg-card)] p-5">
-          <div className="flex flex-wrap items-start justify-between gap-3">
-            <div>
-              <h2 className="text-2xl font-extrabold tracking-tight text-[var(--text-primary)]">
-                {viewPanel.heading}
-              </h2>
-              <p className="mt-0.5 text-xs font-medium text-[var(--text-muted)]">
-                {viewPanel.subheading}
-              </p>
-            </div>
-            {hasPickedCompartment ? (
-              <button
-                type="button"
-                onClick={openUnifiedScanModal}
-                className="ashai-tap-target inline-flex items-center gap-2 rounded-xl bg-[var(--accent-teal)] px-4 py-2 text-xs font-extrabold tracking-wide text-[var(--accent-teal-ink)] uppercase shadow-sm transition hover:bg-[var(--accent-teal-hover)]"
-              >
-                <ScanLine className="size-4" aria-hidden="true" />
-                <span>Scan {viewPanel.qrCode}</span>
-              </button>
-            ) : (
-              <span className="inline-flex items-center gap-1 rounded-full border border-[var(--border-subtle)] bg-[var(--bg-card-inner)] px-2.5 py-1 text-[0.68rem] font-semibold text-[var(--text-muted)]">
-                <QrCode className="size-3 text-[var(--accent-teal)]" aria-hidden="true" />
-                <span>Pumili ng locker (A, B, C)</span>
-              </span>
-            )}
-          </div>
-
-          {/* Office Location Map with Red Pin */}
-          <div className="relative overflow-hidden rounded-xl border border-[var(--border-subtle)] bg-white p-2">
-            <div className="relative mx-auto w-full">
-              <Image
-                src="/office-location-map.jpg"
-                alt="Ash-Ai Office Location Map (OF1, OF2, OF3, OF4)"
-                width={1024}
-                height={640}
-                priority
-                className="block h-auto w-full rounded-lg select-none"
-              />
-              <div
-                aria-label={`Selected location ${viewPanel.pinLabel}`}
-                style={{
-                  left: `${viewPanel.pinX}%`,
-                  top: `${viewPanel.pinY}%`,
-                }}
-                className="pointer-events-none absolute -translate-x-1/2 -translate-y-1/2 transition-all duration-300"
-              >
-                <span className="relative mx-auto flex size-6 items-center justify-center">
-                  <span className="absolute inline-flex h-full w-full animate-ping rounded-full bg-red-500/50" />
-                  <span className="relative inline-flex size-4 rounded-full border-2 border-red-600 bg-white/80 shadow" />
-                </span>
-                <span className="mt-1 block whitespace-nowrap rounded-full bg-red-600 px-2 py-0.5 text-center text-[0.65rem] font-extrabold text-white shadow">
-                  {viewPanel.pinLabel}
-                </span>
+                  {scannedPanel.heading}
+                </h2>
+                <p className="text-xs text-[var(--text-muted)]">
+                  {scannedPanel.subheading}
+                </p>
               </div>
-            </div>
-          </div>
-
-          {/* WHAT IS HERE (Read-Only + Live Borrow Highlights) */}
-          <div>
-            <h3 className="text-[0.68rem] font-bold tracking-[0.12em] text-[var(--text-muted)] uppercase">
-              WHAT IS HERE · {viewPanel.totalCount} (READ-ONLY)
-            </h3>
-
-            {viewPanel.items.length === 0 ? (
-              <p className="mt-3 rounded-xl border border-[var(--border-subtle)] bg-[var(--bg-card-inner)] px-4 py-4 text-xs text-[var(--text-muted)]">
-                Walang nakalistang item sa locker na ito. Mag-scan ng QR kung may
-                ire-restock o hihiramin na ibang item.
-              </p>
-            ) : (
-              <ul className="mt-2.5 space-y-2">
-                {viewPanel.items.map((item) => {
-                  const activeBorrow = viewPanel.drawer
-                    ? getActiveBorrowForItem(
-                        state.inventory,
-                        viewPanel.drawer.id,
-                        item.name
-                      )
-                    : undefined;
-                  const addedQty = viewPanel.drawer
-                    ? restockAddedByKey.get(
-                        `${viewPanel.drawer.id}::${item.name.toLowerCase()}`
-                      ) ?? 0
-                    : 0;
-
-                  return (
-                    <li
-                      key={`${item.code}-${item.name}`}
-                      className={`flex items-center justify-between gap-3 rounded-xl border px-3.5 py-2.5 ${
-                        activeBorrow
-                          ? "border-[var(--border-amber)] bg-[var(--callout-amber-bg)]"
-                          : "border-[var(--border-subtle)] bg-[var(--bg-card-inner)]"
-                      }`}
-                    >
-                      <div className="flex min-w-0 items-center gap-3.5">
-                        <span className="w-[4.75rem] shrink-0 font-mono text-xs font-bold text-[var(--text-secondary)]">
-                          {item.code}
-                        </span>
-                        <div className="min-w-0">
-                          <p className="text-sm font-bold leading-snug text-[var(--text-primary)]">
-                            {item.name}
-                          </p>
-                          <div className="mt-0.5 flex flex-wrap items-center gap-2 text-xs text-[var(--text-muted)]">
-                            <span>{item.locationCode}</span>
-                            {activeBorrow ? (
-                              <span className="rounded-full border border-[var(--border-amber)] bg-[var(--accent-amber-soft)] px-2 py-0.5 text-[0.65rem] font-extrabold text-[var(--accent-amber)]">
-                                Hiniram ni {activeBorrow.borrowerName} · Borrowed
-                              </span>
-                            ) : (
-                              <span className="rounded-full bg-[var(--accent-teal-soft)] px-2 py-0.5 text-[0.62rem] font-bold text-[var(--accent-teal)]">
-                                Available
-                              </span>
-                            )}
-                            {addedQty > 0 ? (
-                              <span className="rounded-full border border-[var(--border-teal)] px-2 py-0.5 text-[0.62rem] font-bold text-[var(--accent-teal)]">
-                                +{addedQty} restocked
-                              </span>
-                            ) : null}
-                          </div>
-                        </div>
-                      </div>
-
-                      <span className="shrink-0 text-xs font-bold text-[var(--text-primary)]">
-                        {item.qtyLabel}
-                      </span>
-                    </li>
-                  );
-                })}
-              </ul>
-            )}
-          </div>
-        </section>
-      </div>
-
-      {/* UNIFIED SCAN -> (BORROW | RETURN | RESTOCK) MODAL */}
-      <AccessibleModal
-        open={scanModalOpen}
-        onClose={closeUnifiedScanModal}
-        titleId="tools-unified-scan-title"
-        title={
-          scannedPanel
-            ? `Na-scan: ${scannedPanel.heading}`
-            : `Scan QR · ${viewPanel.qrCode}`
-        }
-        subtitle={
-          scannedPanel
-            ? scannedPanel.subheading
-            : "I-scan ang QR code ng locker para lumabas ang Borrow, Return, at Restock options."
-        }
-      >
-        {!scannedPanel ? (
-          <div className="space-y-3">
-            <LiveQrScanner onCodeDetected={handleCodeDetected} />
-            <div className="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-[var(--border-subtle)] bg-[var(--bg-card-inner)] px-3.5 py-2.5 text-xs">
-              <span className="text-[var(--text-muted)]">
-                Selected locker:{" "}
-                <strong className="font-mono text-[var(--text-primary)]">
-                  {viewPanel.qrCode}
-                </strong>
-              </span>
               <button
                 type="button"
-                onClick={() => handleCodeDetected(viewPanel.qrCode)}
-                className="rounded-lg bg-[var(--accent-teal)] px-3 py-1.5 text-xs font-extrabold text-[var(--accent-teal-ink)] hover:bg-[var(--accent-teal-hover)]"
+                onClick={clearScannedLocker}
+                aria-label="Close scanned locker"
+                className="inline-flex size-8 items-center justify-center rounded-lg border border-[var(--border-control)] text-[var(--text-muted)] hover:text-[var(--text-primary)]"
               >
-                Simulate Scan ({viewPanel.qrCode})
+                <X className="size-4" aria-hidden="true" />
               </button>
             </div>
-            {scanError ? (
-              <p
-                role="alert"
-                className="flex items-center gap-1.5 text-xs font-semibold text-[var(--accent-danger)]"
-              >
-                <AlertCircle className="size-4 shrink-0" aria-hidden="true" />
-                <span>{scanError}</span>
-              </p>
-            ) : null}
-          </div>
-        ) : (
-          <div className="space-y-4">
-            {/* Step 2: Action Switcher (Borrow | Return | Restock) */}
+
+            {/* 3 Options: Borrow | Return | Restock */}
             <div className="grid grid-cols-3 gap-2">
               <button
                 type="button"
@@ -578,7 +325,7 @@ export function InternDutyToolsTab() {
             </div>
 
             {lockerAction === "choose" ? (
-              <p className="rounded-xl border border-[var(--border-subtle)] bg-[var(--bg-card-inner)] p-4 text-center text-xs text-[var(--text-muted)]">
+              <p className="rounded-xl border border-[var(--border-subtle)] bg-[var(--bg-card-inner)] p-3.5 text-center text-xs text-[var(--text-muted)]">
                 Pumili ng aksyon sa itaas: <strong>Borrow</strong> (humiram),{" "}
                 <strong>Return</strong> (magbalik), o <strong>Restock</strong>{" "}
                 (magdagdag ng stock).
@@ -657,7 +404,7 @@ export function InternDutyToolsTab() {
                 <div className="flex justify-end gap-2">
                   <button
                     type="button"
-                    onClick={closeUnifiedScanModal}
+                    onClick={clearScannedLocker}
                     className="ashai-tap-target rounded-xl border border-[var(--border-control)] px-4 py-2 text-xs font-semibold text-[var(--text-primary)]"
                   >
                     Cancel
@@ -672,7 +419,7 @@ export function InternDutyToolsTab() {
               </form>
             ) : null}
 
-            {/* RETURN LIST (Only items borrowed by logged-in intern) */}
+            {/* RETURN LIST */}
             {lockerAction === "return" ? (
               <div className="space-y-3">
                 {myUnreturnedForScannedLocker.length === 0 ? (
@@ -777,7 +524,7 @@ export function InternDutyToolsTab() {
                 <div className="flex justify-end gap-2">
                   <button
                     type="button"
-                    onClick={closeUnifiedScanModal}
+                    onClick={clearScannedLocker}
                     className="ashai-tap-target rounded-xl border border-[var(--border-control)] px-4 py-2 text-xs font-semibold text-[var(--text-primary)]"
                   >
                     Cancel
@@ -791,9 +538,243 @@ export function InternDutyToolsTab() {
                 </div>
               </form>
             ) : null}
+          </section>
+        ) : null}
+      </div>
+
+      {/* 2. READ-ONLY PREVIEW: OFFICE SECTIONS (OF1–OF4) & OFFICE LOCATION MAP */}
+      <div className="space-y-4 border-t border-[var(--border-subtle)] pt-5">
+        <div className="flex flex-wrap items-center justify-between gap-2">
+          <div className="flex flex-wrap items-center gap-2.5">
+            <span className="inline-flex items-center gap-1.5 rounded-full border border-[var(--text-primary)] bg-[var(--text-primary)] px-3.5 py-1 text-xs font-extrabold text-[var(--bg-card)]">
+              <span>Office</span>
+              <span className="opacity-75">{officeTotalCount}</span>
+            </span>
+            <span className="inline-flex items-center gap-1.5 rounded-full border border-[var(--border-subtle)] bg-[var(--bg-card)] px-3 py-1 text-xs font-semibold text-[var(--text-muted)]">
+              <Eye
+                className="size-3.5 text-[var(--accent-teal)]"
+                aria-hidden="true"
+              />
+              <span>Office Map &amp; Sections Preview (Read-Only)</span>
+            </span>
           </div>
-        )}
-      </AccessibleModal>
+        </div>
+
+        <div className="grid grid-cols-1 gap-5 lg:grid-cols-[20rem_minmax(0,1fr)] lg:items-start">
+          {/* LEFT: OF1–OF4 Sections & Lockers Preview */}
+          <div className="space-y-3">
+            {OFFICE_SECTIONS.map((sec) => {
+              const isSectionSelected =
+                previewSelection.kind === "section" &&
+                previewSelection.section.id === sec.id;
+              return (
+                <section
+                  key={sec.id}
+                  className={`ashai-card rounded-2xl border bg-[var(--bg-card)] p-4 transition ${
+                    isSectionSelected
+                      ? "border-[var(--border-teal)]"
+                      : "border-[var(--border-subtle)]"
+                  }`}
+                >
+                  <button
+                    type="button"
+                    onClick={() =>
+                      setPreviewSelection({ kind: "section", section: sec })
+                    }
+                    className="flex w-full items-center justify-between gap-2 text-left"
+                  >
+                    <div className="flex items-center gap-2">
+                      <span className="text-sm font-extrabold text-[var(--text-primary)]">
+                        {sec.title}
+                      </span>
+                      <span className="text-xs font-bold text-[var(--text-muted)]">
+                        {sec.totalCount}
+                      </span>
+                    </div>
+                  </button>
+
+                  {sec.units.length === 0 ? (
+                    <p className="mt-2.5 text-xs text-[var(--text-muted)]">
+                      No shelves, lockers or tables in this section.
+                    </p>
+                  ) : (
+                    <div className="mt-3 space-y-2.5">
+                      {sec.units.map((unit) => (
+                        <div
+                          key={unit.name}
+                          className="flex flex-wrap items-center gap-2"
+                        >
+                          <span className="w-[4.5rem] shrink-0 text-xs font-semibold text-[var(--text-secondary)]">
+                            {unit.name}
+                          </span>
+                          <div className="flex flex-wrap items-center gap-1.5">
+                            {unit.compartments.map((comp) => {
+                              const isCompSelected =
+                                previewSelection.kind === "compartment" &&
+                                previewSelection.compartment.id === comp.id;
+                              return (
+                                <button
+                                  key={comp.id}
+                                  type="button"
+                                  onClick={() =>
+                                    setPreviewSelection({
+                                      kind: "compartment",
+                                      section: sec,
+                                      unitName: unit.name,
+                                      compartment: comp,
+                                    })
+                                  }
+                                  className={`inline-flex min-h-7 items-center gap-1 rounded-full border px-2.5 py-0.5 text-xs font-bold transition ${
+                                    isCompSelected
+                                      ? "border-[var(--accent-teal)] bg-[var(--accent-teal)] text-[var(--accent-teal-ink)]"
+                                      : comp.count > 0
+                                        ? "border-[var(--border-control)] bg-[var(--bg-card-inner)] text-[var(--text-primary)] hover:border-[var(--accent-teal)]"
+                                        : "border-[var(--border-subtle)] bg-transparent text-[var(--text-muted)] hover:border-[var(--border-control)]"
+                                  }`}
+                                >
+                                  <span>{comp.letter}</span>
+                                  <span className="font-normal opacity-75">
+                                    {comp.count}
+                                  </span>
+                                </button>
+                              );
+                            })}
+                          </div>
+                        </div>
+                      ))}
+                    </div>
+                  )}
+                </section>
+              );
+            })}
+          </div>
+
+          {/* RIGHT: Office Location Map + Read-Only WHAT IS HERE Preview */}
+          <section className="ashai-card space-y-4 rounded-2xl border border-[var(--border-subtle)] bg-[var(--bg-card)] p-5">
+            <div className="flex flex-wrap items-start justify-between gap-2">
+              <div>
+                <h2 className="text-2xl font-extrabold tracking-tight text-[var(--text-primary)]">
+                  {previewPanel.heading}
+                </h2>
+                <p className="mt-0.5 text-xs font-medium text-[var(--text-muted)]">
+                  {previewPanel.subheading}
+                </p>
+              </div>
+              <span className="inline-flex items-center gap-1 rounded-full border border-[var(--border-subtle)] bg-[var(--bg-card-inner)] px-2.5 py-1 text-[0.68rem] font-semibold text-[var(--text-muted)]">
+                <QrCode
+                  className="size-3 text-[var(--accent-teal)]"
+                  aria-hidden="true"
+                />
+                <span>{previewPanel.qrCode} · Preview</span>
+              </span>
+            </div>
+
+            {/* Office Location Map with Red Pin */}
+            <div className="relative overflow-hidden rounded-xl border border-[var(--border-subtle)] bg-white p-2">
+              <div className="relative mx-auto w-full">
+                <Image
+                  src="/office-location-map.jpg"
+                  alt="Ash-Ai Office Location Map (OF1, OF2, OF3, OF4)"
+                  width={1024}
+                  height={640}
+                  priority
+                  className="block h-auto w-full rounded-lg select-none"
+                />
+                <div
+                  aria-label={`Selected location ${previewPanel.pinLabel}`}
+                  style={{
+                    left: `${previewPanel.pinX}%`,
+                    top: `${previewPanel.pinY}%`,
+                  }}
+                  className="pointer-events-none absolute -translate-x-1/2 -translate-y-1/2 transition-all duration-300"
+                >
+                  <span className="relative mx-auto flex size-6 items-center justify-center">
+                    <span className="absolute inline-flex h-full w-full animate-ping rounded-full bg-red-500/50" />
+                    <span className="relative inline-flex size-4 rounded-full border-2 border-red-600 bg-white/80 shadow" />
+                  </span>
+                  <span className="mt-1 block whitespace-nowrap rounded-full bg-red-600 px-2 py-0.5 text-center text-[0.65rem] font-extrabold text-white shadow">
+                    {previewPanel.pinLabel}
+                  </span>
+                </div>
+              </div>
+            </div>
+
+            {/* WHAT IS HERE (Read-Only Preview + Live Borrow Highlights) */}
+            <div>
+              <h3 className="text-[0.68rem] font-bold tracking-[0.12em] text-[var(--text-muted)] uppercase">
+                WHAT IS HERE · {previewPanel.totalCount} (READ-ONLY PREVIEW)
+              </h3>
+
+              {previewPanel.items.length === 0 ? (
+                <p className="mt-3 rounded-xl border border-[var(--border-subtle)] bg-[var(--bg-card-inner)] px-4 py-4 text-xs text-[var(--text-muted)]">
+                  Walang nakalistang item sa locker na ito.
+                </p>
+              ) : (
+                <ul className="mt-2.5 space-y-2">
+                  {previewPanel.items.map((item) => {
+                    const activeBorrow = previewPanel.drawer
+                      ? getActiveBorrowForItem(
+                          state.inventory,
+                          previewPanel.drawer.id,
+                          item.name
+                        )
+                      : undefined;
+                    const addedQty = previewPanel.drawer
+                      ? restockAddedByKey.get(
+                          `${previewPanel.drawer.id}::${item.name.toLowerCase()}`
+                        ) ?? 0
+                      : 0;
+
+                    return (
+                      <li
+                        key={`${item.code}-${item.name}`}
+                        className={`flex items-center justify-between gap-3 rounded-xl border px-3.5 py-2.5 ${
+                          activeBorrow
+                            ? "border-[var(--border-amber)] bg-[var(--callout-amber-bg)]"
+                            : "border-[var(--border-subtle)] bg-[var(--bg-card-inner)]"
+                        }`}
+                      >
+                        <div className="flex min-w-0 items-center gap-3.5">
+                          <span className="w-[4.75rem] shrink-0 font-mono text-xs font-bold text-[var(--text-secondary)]">
+                            {item.code}
+                          </span>
+                          <div className="min-w-0">
+                            <p className="text-sm font-bold leading-snug text-[var(--text-primary)]">
+                              {item.name}
+                            </p>
+                            <div className="mt-0.5 flex flex-wrap items-center gap-2 text-xs text-[var(--text-muted)]">
+                              <span>{item.locationCode}</span>
+                              {activeBorrow ? (
+                                <span className="rounded-full border border-[var(--border-amber)] bg-[var(--accent-amber-soft)] px-2 py-0.5 text-[0.65rem] font-extrabold text-[var(--accent-amber)]">
+                                  Hiniram ni {activeBorrow.borrowerName} ·
+                                  Borrowed
+                                </span>
+                              ) : (
+                                <span className="rounded-full bg-[var(--accent-teal-soft)] px-2 py-0.5 text-[0.62rem] font-bold text-[var(--accent-teal)]">
+                                  Available
+                                </span>
+                              )}
+                              {addedQty > 0 ? (
+                                <span className="rounded-full border border-[var(--border-teal)] px-2 py-0.5 text-[0.62rem] font-bold text-[var(--accent-teal)]">
+                                  +{addedQty} restocked
+                                </span>
+                              ) : null}
+                            </div>
+                          </div>
+                        </div>
+
+                        <span className="shrink-0 text-xs font-bold text-[var(--text-primary)]">
+                          {item.qtyLabel}
+                        </span>
+                      </li>
+                    );
+                  })}
+                </ul>
+              )}
+            </div>
+          </section>
+        </div>
+      </div>
     </div>
   );
 }
