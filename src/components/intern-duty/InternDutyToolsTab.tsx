@@ -10,8 +10,9 @@ import {
   Eye,
   PackagePlus,
   QrCode,
-  X,
+  ScanLine,
 } from "lucide-react";
+import { AccessibleModal } from "@/components/AccessibleModal";
 import { LiveQrScanner } from "@/components/inventory/LiveQrScanner";
 import { useInternApp } from "@/context/InternAppContext";
 import {
@@ -54,7 +55,8 @@ export function InternDutyToolsTab() {
     compartment: OFFICE_SECTIONS[2].units[0].compartments[0], // OF3-L1A
   });
 
-  // Top Scanner state -> reveals Borrow / Return / Restock once a QR/code is scanned
+  // Top Big QR Scan button -> opens modal containing Scanner + Borrow / Return / Restock
+  const [scanModalOpen, setScanModalOpen] = useState(false);
   const [scanError, setScanError] = useState<string | null>(null);
   const [scannedTarget, setScannedTarget] = useState<ActiveSelection | null>(
     null
@@ -173,10 +175,20 @@ export function InternDutyToolsTab() {
     setActionFeedback(null);
   }, []);
 
-  const clearScannedLocker = () => {
+  const openScanModal = () => {
+    setScanError(null);
     setScannedTarget(null);
     setLockerAction("choose");
     setActionFeedback(null);
+    setScanModalOpen(true);
+  };
+
+  const clearScannedLocker = () => {
+    setScanModalOpen(false);
+    setScannedTarget(null);
+    setLockerAction("choose");
+    setActionFeedback(null);
+    setScanError(null);
   };
 
   const openBorrowStep = () => {
@@ -234,50 +246,81 @@ export function InternDutyToolsTab() {
 
   return (
     <div className="space-y-6">
-      {/* 1. PRIMARY: LIVE QR SCANNER + MANUAL CODE SEARCH BAR */}
-      <div className="mx-auto max-w-xl space-y-4">
-        <LiveQrScanner onCodeDetected={handleCodeDetected} />
+      {/* 1. BIG PROMINENT QR SCAN BUTTON */}
+      <button
+        type="button"
+        onClick={openScanModal}
+        className="ashai-tap-target group flex w-full items-center justify-between gap-4 rounded-2xl border-2 border-[var(--accent-teal)] bg-[var(--accent-teal)] px-6 py-5 text-left text-[var(--accent-teal-ink)] shadow-sm transition hover:bg-[var(--accent-teal-hover)]"
+      >
+        <div className="flex items-center gap-4">
+          <div className="flex size-12 shrink-0 items-center justify-center rounded-xl bg-black/15">
+            <ScanLine className="size-6" aria-hidden="true" />
+          </div>
+          <div>
+            <span className="block text-lg font-extrabold tracking-tight">
+              Scan QR ng Locker
+            </span>
+            <span className="mt-0.5 block text-xs font-semibold opacity-85">
+              Pindutin para buksan ang QR scanner o mag-search ng code — Borrow ·
+              Return · Restock
+            </span>
+          </div>
+        </div>
+        <QrCode
+          className="size-7 shrink-0 opacity-85 transition-transform group-hover:scale-105"
+          aria-hidden="true"
+        />
+      </button>
 
-        {scanError ? (
-          <p
-            role="alert"
-            className="flex items-center gap-1.5 rounded-xl border border-[var(--accent-danger)]/40 bg-[var(--bg-card)] px-3.5 py-2.5 text-xs font-semibold text-[var(--accent-danger)]"
-          >
-            <AlertCircle className="size-4 shrink-0" aria-hidden="true" />
-            <span>{scanError}</span>
-          </p>
-        ) : null}
+      {/* SCANNER + POST-SCAN (BORROW / RETURN / RESTOCK) MODAL */}
+      <AccessibleModal
+        open={scanModalOpen}
+        onClose={clearScannedLocker}
+        titleId="tools-scan-modal-title"
+        title={
+          scannedPanel
+            ? `Na-scan: ${scannedPanel.heading}`
+            : "Scan QR ng Locker"
+        }
+        subtitle={
+          scannedPanel
+            ? scannedPanel.subheading
+            : "Itutok ang camera sa QR code ng locker o i-type ang code sa ibaba."
+        }
+      >
+        <div className="space-y-4">
+          {!scannedPanel ? (
+            <>
+              <LiveQrScanner onCodeDetected={handleCodeDetected} />
 
-        {/* POST-SCAN ACTION PANEL: BORROW / RETURN / RESTOCK */}
-        {scannedPanel ? (
-          <section
-            aria-labelledby="scanned-locker-heading"
-            className="ashai-card space-y-4 rounded-2xl border border-[var(--border-teal)] bg-[var(--bg-card)] p-5"
-          >
-            <div className="flex items-start justify-between gap-3">
-              <div>
-                <p className="text-[0.65rem] font-bold tracking-[0.14em] text-[var(--accent-teal)] uppercase">
-                  Na-scan na Locker
-                </p>
-                <h2
-                  id="scanned-locker-heading"
-                  className="mt-0.5 text-xl font-extrabold text-[var(--text-primary)]"
+              {scanError ? (
+                <p
+                  role="alert"
+                  className="flex items-center gap-1.5 rounded-xl border border-[var(--accent-danger)]/40 bg-[var(--bg-card)] px-3.5 py-2.5 text-xs font-semibold text-[var(--accent-danger)]"
                 >
-                  {scannedPanel.heading}
-                </h2>
-                <p className="text-xs text-[var(--text-muted)]">
-                  {scannedPanel.subheading}
+                  <AlertCircle className="size-4 shrink-0" aria-hidden="true" />
+                  <span>{scanError}</span>
                 </p>
+              ) : null}
+            </>
+          ) : (
+            <div className="space-y-4">
+              <div className="flex items-center justify-between gap-2 rounded-xl border border-[var(--border-subtle)] bg-[var(--bg-card-inner)] px-3.5 py-2">
+                <span className="text-[0.68rem] font-bold tracking-[0.12em] text-[var(--accent-teal)] uppercase">
+                  Na-scan na Locker · {scannedPanel.qrCode}
+                </span>
+                <button
+                  type="button"
+                  onClick={() => {
+                    setScannedTarget(null);
+                    setLockerAction("choose");
+                    setActionFeedback(null);
+                  }}
+                  className="text-xs font-bold text-[var(--text-muted)] hover:text-[var(--accent-teal)]"
+                >
+                  Scan ulit
+                </button>
               </div>
-              <button
-                type="button"
-                onClick={clearScannedLocker}
-                aria-label="Close scanned locker"
-                className="inline-flex size-8 items-center justify-center rounded-lg border border-[var(--border-control)] text-[var(--text-muted)] hover:text-[var(--text-primary)]"
-              >
-                <X className="size-4" aria-hidden="true" />
-              </button>
-            </div>
 
             {/* 3 Options: Borrow | Return | Restock */}
             <div className="grid grid-cols-3 gap-2">
@@ -538,9 +581,10 @@ export function InternDutyToolsTab() {
                 </div>
               </form>
             ) : null}
-          </section>
-        ) : null}
-      </div>
+            </div>
+          )}
+        </div>
+      </AccessibleModal>
 
       {/* 2. READ-ONLY PREVIEW: OFFICE SECTIONS (OF1–OF4) & OFFICE LOCATION MAP */}
       <div className="space-y-4 border-t border-[var(--border-subtle)] pt-5">
