@@ -48,14 +48,13 @@ export function InternDutyToolsTab() {
   } = useInternApp();
 
   const [selection, setSelection] = useState<ActiveSelection>({
-    kind: "compartment",
-    section: OFFICE_SECTIONS[2], // OF3 · Section 3
-    unitName: OFFICE_SECTIONS[2].units[0].name,
-    compartment: OFFICE_SECTIONS[2].units[0].compartments[0], // OF3-L1A
+    kind: "section",
+    section: OFFICE_SECTIONS[0], // Start on OF1 overview; scanner appears after picking locker A/B/C
   });
+  const [hasPickedCompartment, setHasPickedCompartment] = useState(false);
 
-  // Scanner & Post-Scan Action Flow
-  const [scannerOpen, setScannerOpen] = useState(false);
+  // Single unified Scan -> (Borrow | Return | Restock) modal
+  const [scanModalOpen, setScanModalOpen] = useState(false);
   const [scanError, setScanError] = useState<string | null>(null);
   const [scannedTarget, setScannedTarget] = useState<ActiveSelection | null>(
     null
@@ -169,11 +168,27 @@ export function InternDutyToolsTab() {
     }
     setScanError(null);
     setSelection(match);
+    setHasPickedCompartment(true);
     setScannedTarget(match);
     setLockerAction("choose");
     setActionFeedback(null);
-    setScannerOpen(false);
   }, []);
+
+  const openUnifiedScanModal = () => {
+    setScanError(null);
+    setScannedTarget(null);
+    setLockerAction("choose");
+    setActionFeedback(null);
+    setScanModalOpen(true);
+  };
+
+  const closeUnifiedScanModal = () => {
+    setScanModalOpen(false);
+    setScannedTarget(null);
+    setLockerAction("choose");
+    setActionFeedback(null);
+    setScanError(null);
+  };
 
   const openBorrowStep = () => {
     if (!scannedPanel) return;
@@ -205,12 +220,12 @@ export function InternDutyToolsTab() {
       return;
     }
     checkoutInventory(scannedPanel.drawer.id, finalItem, "", borrowQty);
-    setScannedTarget(null);
+    closeUnifiedScanModal();
   };
 
   const handleConfirmReturn = (recordId: string) => {
     returnInventoryAfterScan(recordId);
-    setScannedTarget(null);
+    closeUnifiedScanModal();
   };
 
   const handleConfirmRestock = (e: React.FormEvent) => {
@@ -225,12 +240,12 @@ export function InternDutyToolsTab() {
       return;
     }
     restockInventory(scannedPanel.drawer.id, finalItem, restockQty);
-    setScannedTarget(null);
+    closeUnifiedScanModal();
   };
 
   return (
     <div className="space-y-4">
-      {/* Top Bar: Office Only Badge + Scan QR Button */}
+      {/* Top Bar: Office Only Badge + Read-Only Hint */}
       <div className="ashai-card flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-[var(--border-subtle)] bg-[var(--bg-card)] p-4">
         <div className="flex flex-wrap items-center gap-2.5">
           <span className="inline-flex items-center gap-1.5 rounded-full border border-[var(--text-primary)] bg-[var(--text-primary)] px-3.5 py-1 text-xs font-extrabold text-[var(--bg-card)]">
@@ -239,21 +254,11 @@ export function InternDutyToolsTab() {
           </span>
           <span className="inline-flex items-center gap-1.5 rounded-full border border-[var(--border-subtle)] bg-[var(--bg-card-inner)] px-3 py-1 text-xs font-semibold text-[var(--text-muted)]">
             <Eye className="size-3.5 text-[var(--accent-teal)]" aria-hidden="true" />
-            <span>Read-only view · Mag-scan ng QR para mag-Borrow / Return / Restock</span>
+            <span>
+              Read-only · Pumili muna ng locker at A, B, C para lumabas ang Scan
+            </span>
           </span>
         </div>
-
-        <button
-          type="button"
-          onClick={() => {
-            setScanError(null);
-            setScannerOpen(true);
-          }}
-          className="ashai-tap-target inline-flex items-center gap-2 rounded-xl bg-[var(--accent-teal)] px-4 py-2.5 text-xs font-extrabold tracking-wide text-[var(--accent-teal-ink)] uppercase transition hover:bg-[var(--accent-teal-hover)]"
-        >
-          <ScanLine className="size-4" aria-hidden="true" />
-          <span>Scan Locker QR</span>
-        </button>
       </div>
 
       {/* Main 2-Column Layout: Sections & Lockers (Left) + Map & Read-Only Items (Right) */}
@@ -274,9 +279,10 @@ export function InternDutyToolsTab() {
               >
                 <button
                   type="button"
-                  onClick={() =>
-                    setSelection({ kind: "section", section: sec })
-                  }
+                  onClick={() => {
+                    setSelection({ kind: "section", section: sec });
+                    setHasPickedCompartment(sec.units.length === 0);
+                  }}
                   className="flex w-full items-center justify-between gap-2 text-left"
                 >
                   <div className="flex items-center gap-2">
@@ -312,14 +318,15 @@ export function InternDutyToolsTab() {
                               <button
                                 key={comp.id}
                                 type="button"
-                                onClick={() =>
+                                onClick={() => {
                                   setSelection({
                                     kind: "compartment",
                                     section: sec,
                                     unitName: unit.name,
                                     compartment: comp,
-                                  })
-                                }
+                                  });
+                                  setHasPickedCompartment(true);
+                                }}
                                 className={`inline-flex min-h-7 items-center gap-1 rounded-full border px-2.5 py-0.5 text-xs font-bold transition ${
                                   isCompSelected
                                     ? "border-[var(--accent-teal)] bg-[var(--accent-teal)] text-[var(--accent-teal-ink)]"
@@ -347,7 +354,7 @@ export function InternDutyToolsTab() {
 
         {/* RIGHT: Office Location Map + Read-Only WHAT IS HERE */}
         <section className="ashai-card space-y-4 rounded-2xl border border-[var(--border-subtle)] bg-[var(--bg-card)] p-5">
-          <div className="flex flex-wrap items-start justify-between gap-2">
+          <div className="flex flex-wrap items-start justify-between gap-3">
             <div>
               <h2 className="text-2xl font-extrabold tracking-tight text-[var(--text-primary)]">
                 {viewPanel.heading}
@@ -356,10 +363,21 @@ export function InternDutyToolsTab() {
                 {viewPanel.subheading}
               </p>
             </div>
-            <span className="inline-flex items-center gap-1 rounded-full border border-[var(--border-subtle)] bg-[var(--bg-card-inner)] px-2.5 py-1 text-[0.68rem] font-semibold text-[var(--text-muted)]">
-              <QrCode className="size-3 text-[var(--accent-teal)]" aria-hidden="true" />
-              <span>{viewPanel.qrCode}</span>
-            </span>
+            {hasPickedCompartment ? (
+              <button
+                type="button"
+                onClick={openUnifiedScanModal}
+                className="ashai-tap-target inline-flex items-center gap-2 rounded-xl bg-[var(--accent-teal)] px-4 py-2 text-xs font-extrabold tracking-wide text-[var(--accent-teal-ink)] uppercase shadow-sm transition hover:bg-[var(--accent-teal-hover)]"
+              >
+                <ScanLine className="size-4" aria-hidden="true" />
+                <span>Scan {viewPanel.qrCode}</span>
+              </button>
+            ) : (
+              <span className="inline-flex items-center gap-1 rounded-full border border-[var(--border-subtle)] bg-[var(--bg-card-inner)] px-2.5 py-1 text-[0.68rem] font-semibold text-[var(--text-muted)]">
+                <QrCode className="size-3 text-[var(--accent-teal)]" aria-hidden="true" />
+                <span>Pumili ng locker (A, B, C)</span>
+              </span>
+            )}
           </div>
 
           {/* Office Location Map with Red Pin */}
@@ -394,21 +412,9 @@ export function InternDutyToolsTab() {
 
           {/* WHAT IS HERE (Read-Only + Live Borrow Highlights) */}
           <div>
-            <div className="flex flex-wrap items-center justify-between gap-2">
-              <h3 className="text-[0.68rem] font-bold tracking-[0.12em] text-[var(--text-muted)] uppercase">
-                WHAT IS HERE · {viewPanel.totalCount} (READ-ONLY)
-              </h3>
-              <button
-                type="button"
-                onClick={() => {
-                  setScanError(null);
-                  setScannerOpen(true);
-                }}
-                className="text-xs font-bold text-[var(--accent-teal)] hover:underline"
-              >
-                Scan QR para mag-Borrow / Return / Restock →
-              </button>
-            </div>
+            <h3 className="text-[0.68rem] font-bold tracking-[0.12em] text-[var(--text-muted)] uppercase">
+              WHAT IS HERE · {viewPanel.totalCount} (READ-ONLY)
+            </h3>
 
             {viewPanel.items.length === 0 ? (
               <p className="mt-3 rounded-xl border border-[var(--border-subtle)] bg-[var(--bg-card-inner)] px-4 py-4 text-xs text-[var(--text-muted)]">
@@ -480,41 +486,51 @@ export function InternDutyToolsTab() {
         </section>
       </div>
 
-      {/* STEP 1 MODAL: LIVE QR SCANNER + MANUAL CODE */}
+      {/* UNIFIED SCAN -> (BORROW | RETURN | RESTOCK) MODAL */}
       <AccessibleModal
-        open={scannerOpen}
-        onClose={() => setScannerOpen(false)}
-        titleId="tools-qr-scanner-title"
-        title="Step 1 · Scan QR ng Locker"
-        subtitle="Itutok ang camera sa QR code ng locker o i-type ang locker code (hal. OF3-L1A, OF4-S2D, OF1)."
-      >
-        <div className="space-y-3">
-          <LiveQrScanner onCodeDetected={handleCodeDetected} />
-          {scanError ? (
-            <p
-              role="alert"
-              className="flex items-center gap-1.5 text-xs font-semibold text-[var(--accent-danger)]"
-            >
-              <AlertCircle className="size-4 shrink-0" aria-hidden="true" />
-              <span>{scanError}</span>
-            </p>
-          ) : null}
-        </div>
-      </AccessibleModal>
-
-      {/* STEP 2-4 MODAL: BORROW / RETURN / RESTOCK AFTER QR SCAN */}
-      <AccessibleModal
-        open={Boolean(scannedPanel)}
-        onClose={() => setScannedTarget(null)}
-        titleId="tools-locker-action-title"
+        open={scanModalOpen}
+        onClose={closeUnifiedScanModal}
+        titleId="tools-unified-scan-title"
         title={
           scannedPanel
             ? `Na-scan: ${scannedPanel.heading}`
-            : "Locker Action"
+            : `Scan QR · ${viewPanel.qrCode}`
         }
-        subtitle={scannedPanel?.subheading}
+        subtitle={
+          scannedPanel
+            ? scannedPanel.subheading
+            : "I-scan ang QR code ng locker para lumabas ang Borrow, Return, at Restock options."
+        }
       >
-        {scannedPanel ? (
+        {!scannedPanel ? (
+          <div className="space-y-3">
+            <LiveQrScanner onCodeDetected={handleCodeDetected} />
+            <div className="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-[var(--border-subtle)] bg-[var(--bg-card-inner)] px-3.5 py-2.5 text-xs">
+              <span className="text-[var(--text-muted)]">
+                Selected locker:{" "}
+                <strong className="font-mono text-[var(--text-primary)]">
+                  {viewPanel.qrCode}
+                </strong>
+              </span>
+              <button
+                type="button"
+                onClick={() => handleCodeDetected(viewPanel.qrCode)}
+                className="rounded-lg bg-[var(--accent-teal)] px-3 py-1.5 text-xs font-extrabold text-[var(--accent-teal-ink)] hover:bg-[var(--accent-teal-hover)]"
+              >
+                Simulate Scan ({viewPanel.qrCode})
+              </button>
+            </div>
+            {scanError ? (
+              <p
+                role="alert"
+                className="flex items-center gap-1.5 text-xs font-semibold text-[var(--accent-danger)]"
+              >
+                <AlertCircle className="size-4 shrink-0" aria-hidden="true" />
+                <span>{scanError}</span>
+              </p>
+            ) : null}
+          </div>
+        ) : (
           <div className="space-y-4">
             {/* Step 2: Action Switcher (Borrow | Return | Restock) */}
             <div className="grid grid-cols-3 gap-2">
@@ -641,7 +657,7 @@ export function InternDutyToolsTab() {
                 <div className="flex justify-end gap-2">
                   <button
                     type="button"
-                    onClick={() => setScannedTarget(null)}
+                    onClick={closeUnifiedScanModal}
                     className="ashai-tap-target rounded-xl border border-[var(--border-control)] px-4 py-2 text-xs font-semibold text-[var(--text-primary)]"
                   >
                     Cancel
@@ -761,7 +777,7 @@ export function InternDutyToolsTab() {
                 <div className="flex justify-end gap-2">
                   <button
                     type="button"
-                    onClick={() => setScannedTarget(null)}
+                    onClick={closeUnifiedScanModal}
                     className="ashai-tap-target rounded-xl border border-[var(--border-control)] px-4 py-2 text-xs font-semibold text-[var(--text-primary)]"
                   >
                     Cancel
@@ -776,7 +792,7 @@ export function InternDutyToolsTab() {
               </form>
             ) : null}
           </div>
-        ) : null}
+        )}
       </AccessibleModal>
     </div>
   );
