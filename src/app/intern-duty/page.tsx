@@ -166,7 +166,7 @@ function InternDutyContent({ initialTab }: { initialTab: InternDutyTab }) {
                   id="todays-checker-heading"
                   className="text-xs font-bold tracking-[0.14em] text-[var(--text-muted)] uppercase"
                 >
-                  Today&apos;s Inventory Checker (1 of 3)
+                  Today&apos;s Checker (1 of 4)
                 </h2>
               </div>
               <span className="inline-flex items-center gap-1 rounded-full bg-[var(--accent-amber-soft)] px-2.5 py-0.5 text-[0.65rem] font-bold text-[var(--accent-amber)]">
@@ -193,15 +193,15 @@ function InternDutyContent({ initialTab }: { initialTab: InternDutyTab }) {
                     ) : null}
                   </p>
                   <p className="text-xs text-[var(--text-muted)]">
-                    Nakatakdang mag-check ng office inventory at tools ngayong
-                    araw (kasama sa 3 napili: 2 Cleaners + 1 Inventory Checker).
+                    Nakatakdang mag-check ngayong araw (kasama sa 4 napili: 3
+                    Cleaners + 1 Checker).
                   </p>
                 </div>
               </div>
             ) : (
               <p className="mt-3 rounded-xl border border-[var(--border-subtle)] bg-[var(--bg-card-inner)] px-4 py-3 text-xs text-[var(--text-muted)]">
-                Ilalabas ang 2 Cleaners at 1 Inventory Checker pagsapit ng 2:00
-                PM.
+                Magno-notify sa lahat pagsapit ng 2:00 PM kung sino ang 3
+                Cleaners at 1 Checker.
               </p>
             )}
           </section>

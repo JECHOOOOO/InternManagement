@@ -18,6 +18,7 @@ import {
 } from "@/data/demoData";
 import {
   assignOnTimeInIfEligible,
+  getTodayDutySplit,
   lockCleanersAt2Pm,
   recordCleaningProof,
   removeCleaningProof,
@@ -562,26 +563,36 @@ export function InternAppProvider({ children }: { children: ReactNode }) {
   }, [announce]);
 
   const simulate2PmLock = useCallback(() => {
-    updateStore((prev) => ({
-      ...prev,
-      cleaningRoster: lockCleanersAt2Pm(prev.cleaningRoster, {
+    let lockedRoster = readSnapshot().cleaningRoster;
+    updateStore((prev) => {
+      lockedRoster = lockCleanersAt2Pm(prev.cleaningRoster, {
         fillDemoAttendancePool: true,
-      }),
-    }));
+      });
+      return {
+        ...prev,
+        cleaningRoster: lockedRoster,
+      };
+    });
+
+    const { cleaners, inventoryChecker } = getTodayDutySplit(lockedRoster);
+    const cleanerNames = cleaners.map((c) => c.name).join(", ");
+    const checkerName = inventoryChecker?.name ?? "—";
+    const summaryBody = `Cleaners (3): ${cleanerNames} · Checker (1): ${checkerName}`;
+
     if (
       typeof window !== "undefined" &&
       "Notification" in window &&
       Notification.permission === "granted"
     ) {
       try {
-        new Notification("2:00 PM — Nakatakdang Cleaners Ngayon", {
-          body: "Na-finalize na ang mga nakatakdang cleaners ngayong araw.",
+        new Notification("2:00 PM — Cleaners & Checker Ngayon (Lahat ng Interns)", {
+          body: summaryBody,
         });
       } catch {
         // Ignore browser notification errors
       }
     }
-    announce("2:00 PM Notif — na-finalize na ang nakatakdang cleaners ngayong araw.");
+    announce(`2:00 PM Notif sa lahat — ${summaryBody}`);
   }, [announce]);
 
   const autoLockAt2PmIfDue = useCallback(() => {

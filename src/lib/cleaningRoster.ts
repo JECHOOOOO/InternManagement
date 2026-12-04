@@ -30,7 +30,7 @@ export function isAtOrPast2Pm(now: Date = new Date()): boolean {
 }
 
 /**
- * Public view of today's 3 assigned duty interns (2 Cleaners + 1 Inventory Checker).
+ * Public view of today's 4 assigned duty interns (3 Cleaners + 1 Inventory Checker).
  * Intentionally excludes rotation counts, 1-1-1/2-2-2 tiers, and future schedules.
  */
 export function getTodayCleaners(
@@ -43,7 +43,7 @@ export function getTodayCleaners(
       name: account?.profile.fullName ?? accountId,
       initials: account?.profile.initials ?? "IN",
       done: Boolean(roster.completedTodayByAccount[accountId]),
-      role: index < 2 ? "cleaner" : "inventory_checker",
+      role: index < 3 ? "cleaner" : "inventory_checker",
     };
   });
 }

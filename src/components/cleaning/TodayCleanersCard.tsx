@@ -132,7 +132,7 @@ export function TodayCleanersCard({
             id="today-cleaners-heading"
             className="text-[0.68rem] font-bold tracking-[0.12em] text-[var(--text-muted)] uppercase"
           >
-            Nakatakdang duty ngayon · 2 Cleaners &amp; 1 Inventory Checker
+            Nakatakdang duty ngayon · 3 Cleaners &amp; 1 Checker
           </h2>
         </div>
 
@@ -158,68 +158,88 @@ export function TodayCleanersCard({
 
       {!roster.lockedAt2Pm ? (
         <p className="mt-2 text-xs leading-relaxed text-[var(--text-muted)]">
-          Kinokolekta pa ang attendance — lalabas ang 2 cleaners at 1 inventory
-          checker pagsapit ng 2:00 PM.
+          Kinokolekta pa ang attendance — magno-notify sa lahat ng interns
+          pagsapit ng 2:00 PM kung sino ang 3 cleaners at 1 checker.
         </p>
       ) : dutyEntries.length === 0 ? (
         <p className="mt-2 text-xs text-[var(--text-muted)]">
           Wala pang nakatakdang duty ngayong araw.
         </p>
       ) : (
-        <ul className="mt-2.5 flex flex-wrap items-center gap-2">
-          {dutyEntries.map((entry) => {
-            const isMe = entry.id === currentAccountId;
-            const isChecker = entry.role === "inventory_checker";
-            return (
-              <li
-                key={entry.id}
-                className={`inline-flex items-center gap-1.5 rounded-full border px-2.5 py-1 text-xs font-medium ${
-                  isMe
-                    ? "border-[var(--border-teal)] bg-[var(--accent-teal-soft)] text-[var(--text-primary)]"
-                    : isChecker
-                      ? "border-[var(--border-amber)] bg-[var(--callout-amber-bg)] text-[var(--text-primary)]"
-                      : "border-[var(--border-subtle)] bg-[var(--bg-card-inner)] text-[var(--text-secondary)]"
-                }`}
-              >
-                <span
-                  aria-hidden="true"
-                  className={`flex size-4 shrink-0 items-center justify-center rounded-full text-[0.58rem] font-bold ${
+        <div className="mt-2.5 space-y-2.5">
+          {/* 2:00 PM Broadcast Notification to ALL interns */}
+          <div
+            role="status"
+            className="flex items-start gap-2 rounded-xl border border-[var(--border-teal)] bg-[var(--accent-teal-soft)] px-3 py-2 text-xs"
+          >
+            <BellRing
+              className="mt-0.5 size-3.5 shrink-0 text-[var(--accent-teal)]"
+              aria-hidden="true"
+            />
+            <p className="leading-relaxed text-[var(--text-primary)]">
+              <strong className="text-[var(--accent-teal)]">
+                2:00 PM Notif (Para sa Lahat):
+              </strong>{" "}
+              Ito ang napiling <strong>3 Cleaners</strong> at{" "}
+              <strong>1 Checker</strong> ngayong araw.
+            </p>
+          </div>
+
+          <ul className="flex flex-wrap items-center gap-2">
+            {dutyEntries.map((entry) => {
+              const isMe = entry.id === currentAccountId;
+              const isChecker = entry.role === "inventory_checker";
+              return (
+                <li
+                  key={entry.id}
+                  className={`inline-flex items-center gap-1.5 rounded-full border px-2.5 py-1 text-xs font-medium ${
                     isMe
-                      ? "bg-[var(--accent-teal)] text-[var(--accent-teal-ink)]"
+                      ? "border-[var(--border-teal)] bg-[var(--accent-teal-soft)] text-[var(--text-primary)]"
                       : isChecker
-                        ? "bg-[var(--accent-amber)] text-[#07100e]"
-                        : "bg-[var(--bg-pill)] text-[var(--text-muted)]"
+                        ? "border-[var(--border-amber)] bg-[var(--callout-amber-bg)] text-[var(--text-primary)]"
+                        : "border-[var(--border-subtle)] bg-[var(--bg-card-inner)] text-[var(--text-secondary)]"
                   }`}
                 >
-                  {entry.initials}
-                </span>
-                <span className={isMe ? "font-semibold" : ""}>
-                  {entry.name}
-                </span>
-                <span
-                  className={`rounded-full px-1.5 py-0.2 text-[0.6rem] font-bold ${
-                    isChecker
-                      ? "bg-[var(--accent-amber-soft)] text-[var(--accent-amber)]"
-                      : "bg-[var(--bg-pill)] text-[var(--text-muted)]"
-                  }`}
-                >
-                  {isChecker ? "Inventory Checker" : "Cleaner"}
-                </span>
-                {isMe ? (
-                  <span className="text-[0.65rem] font-semibold text-[var(--accent-teal)]">
-                    (Ikaw)
+                  <span
+                    aria-hidden="true"
+                    className={`flex size-4 shrink-0 items-center justify-center rounded-full text-[0.58rem] font-bold ${
+                      isMe
+                        ? "bg-[var(--accent-teal)] text-[var(--accent-teal-ink)]"
+                        : isChecker
+                          ? "bg-[var(--accent-amber)] text-[#07100e]"
+                          : "bg-[var(--bg-pill)] text-[var(--text-muted)]"
+                    }`}
+                  >
+                    {entry.initials}
                   </span>
-                ) : null}
-                {entry.done ? (
-                  <CheckCircle2
-                    className="size-3 text-[var(--accent-teal)]"
-                    aria-label="Tapos na"
-                  />
-                ) : null}
-              </li>
-            );
-          })}
-        </ul>
+                  <span className={isMe ? "font-semibold" : ""}>
+                    {entry.name}
+                  </span>
+                  <span
+                    className={`rounded-full px-1.5 py-0.2 text-[0.6rem] font-bold ${
+                      isChecker
+                        ? "bg-[var(--accent-amber-soft)] text-[var(--accent-amber)]"
+                        : "bg-[var(--bg-pill)] text-[var(--text-muted)]"
+                    }`}
+                  >
+                    {isChecker ? "Checker" : "Cleaner"}
+                  </span>
+                  {isMe ? (
+                    <span className="text-[0.65rem] font-semibold text-[var(--accent-teal)]">
+                      (Ikaw)
+                    </span>
+                  ) : null}
+                  {entry.done ? (
+                    <CheckCircle2
+                      className="size-3 text-[var(--accent-teal)]"
+                      aria-label="Tapos na"
+                    />
+                  ) : null}
+                </li>
+              );
+            })}
+          </ul>
+        </div>
       )}
 
       {/* 4:30 PM Notification + Take a Picture Verification (only when triggered at 4:30 PM or previewed) */}

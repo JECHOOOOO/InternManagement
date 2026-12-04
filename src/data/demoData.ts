@@ -76,7 +76,7 @@ export function formatHoursMinutes(decimalHours: number): string {
   return `${hrs}h ${String(mins).padStart(2, "0")}m`;
 }
 
-export const CLEANERS_PER_DAY = 3;
+export const CLEANERS_PER_DAY = 4;
 
 export const INITIAL_CLEANING_ROSTER: SharedCleaningRosterState = {
   dayNumber: 1,
