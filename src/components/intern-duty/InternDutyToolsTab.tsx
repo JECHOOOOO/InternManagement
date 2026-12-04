@@ -11,6 +11,7 @@ import {
   PackagePlus,
   QrCode,
   ScanLine,
+  Search,
   X,
 } from "lucide-react";
 import { AccessibleModal } from "@/components/AccessibleModal";
@@ -52,6 +53,9 @@ export function InternDutyToolsTab() {
   const [previewSelection, setPreviewSelection] =
     useState<ActiveSelection | null>(null);
 
+  // Item search bar right below SCAN QR
+  const [itemSearch, setItemSearch] = useState("");
+
   // Top Big QR Scan button -> opens modal containing Scanner + Borrow / Return / Restock
   const [scanModalOpen, setScanModalOpen] = useState(false);
   const [scanError, setScanError] = useState<string | null>(null);
@@ -76,6 +80,68 @@ export function InternDutyToolsTab() {
     () => OFFICE_SECTIONS.reduce((sum, sec) => sum + sec.totalCount, 0),
     []
   );
+
+  const searchableItems = useMemo(() => {
+    const entries: {
+      item: InventoryItemEntry;
+      drawerId: string;
+      locationLabel: string;
+      selection: ActiveSelection;
+    }[] = [];
+
+    for (const sec of OFFICE_SECTIONS) {
+      for (const item of sec.directItems) {
+        const drawer =
+          state.inventory.drawers.find((d) => d.qrCode === sec.qrCode) ??
+          state.inventory.drawers.find((d) =>
+            d.storageName.startsWith(sec.id)
+          );
+        entries.push({
+          item,
+          drawerId: drawer?.id ?? sec.id,
+          locationLabel: `${sec.id} · ${sec.subtitle}`,
+          selection: {
+            kind: "section",
+            section: sec,
+            matchedItemCode: item.code,
+          },
+        });
+      }
+      for (const unit of sec.units) {
+        for (const comp of unit.compartments) {
+          for (const item of comp.items) {
+            entries.push({
+              item,
+              drawerId: comp.id,
+              locationLabel: `${comp.qrCode} · ${unit.name} · ${comp.label}`,
+              selection: {
+                kind: "compartment",
+                section: sec,
+                unitName: unit.name,
+                compartment: comp,
+                matchedItemCode: item.code,
+              },
+            });
+          }
+        }
+      }
+    }
+    return entries;
+  }, [state.inventory.drawers]);
+
+  const itemSearchResults = useMemo(() => {
+    const q = itemSearch.trim().toLowerCase();
+    if (!q) return [];
+    return searchableItems
+      .filter(
+        ({ item, locationLabel }) =>
+          item.name.toLowerCase().includes(q) ||
+          item.code.toLowerCase().includes(q) ||
+          item.locationCode.toLowerCase().includes(q) ||
+          locationLabel.toLowerCase().includes(q)
+      )
+      .slice(0, 12);
+  }, [itemSearch, searchableItems]);
 
   const resolvePanel = useCallback(
     (target: ActiveSelection) => {
@@ -243,17 +309,108 @@ export function InternDutyToolsTab() {
 
   return (
     <div className="space-y-6">
-      {/* 1. BIG PROMINENT QR SCAN BUTTON */}
-      <button
-        type="button"
-        onClick={openScanModal}
-        className="ashai-tap-target group flex w-full items-center justify-center gap-3 rounded-2xl border-2 border-[var(--accent-teal)] bg-[var(--accent-teal)] px-6 py-4 text-[var(--accent-teal-ink)] shadow-sm transition hover:bg-[var(--accent-teal-hover)]"
-      >
-        <ScanLine className="size-6 shrink-0" aria-hidden="true" />
-        <span className="text-lg font-extrabold tracking-wide uppercase">
-          SCAN QR
-        </span>
-      </button>
+      {/* 1. BIG PROMINENT QR SCAN BUTTON + ITEM SEARCH BAR */}
+      <div className="space-y-3">
+        <button
+          type="button"
+          onClick={openScanModal}
+          className="ashai-tap-target group flex w-full items-center justify-center gap-3 rounded-2xl border-2 border-[var(--accent-teal)] bg-[var(--accent-teal)] px-6 py-4 text-[var(--accent-teal-ink)] shadow-sm transition hover:bg-[var(--accent-teal-hover)]"
+        >
+          <ScanLine className="size-6 shrink-0" aria-hidden="true" />
+          <span className="text-lg font-extrabold tracking-wide uppercase">
+            SCAN QR
+          </span>
+        </button>
+
+        {/* Item Search Bar */}
+        <div className="relative">
+          <Search
+            className="pointer-events-none absolute top-1/2 left-3.5 size-4 -translate-y-1/2 text-[var(--text-muted)]"
+            aria-hidden="true"
+          />
+          <input
+            type="search"
+            value={itemSearch}
+            onChange={(e) => setItemSearch(e.target.value)}
+            placeholder="Mag-search ng item (hal. Ribbon, Cable, Keyboard, MSC-0012)..."
+            aria-label="Mag-search ng item"
+            className="ashai-control w-full pr-10 pl-10 text-sm"
+          />
+          {itemSearch ? (
+            <button
+              type="button"
+              onClick={() => setItemSearch("")}
+              aria-label="Clear item search"
+              className="absolute top-1/2 right-2.5 inline-flex size-7 -translate-y-1/2 items-center justify-center rounded-lg text-[var(--text-muted)] hover:text-[var(--text-primary)]"
+            >
+              <X className="size-4" aria-hidden="true" />
+            </button>
+          ) : null}
+        </div>
+
+        {/* Item Search Results */}
+        {itemSearch.trim() ? (
+          <section
+            aria-label="Item search results"
+            className="ashai-card rounded-2xl border border-[var(--border-teal)] bg-[var(--bg-card)] p-3.5"
+          >
+            <p className="mb-2 text-[0.68rem] font-bold tracking-[0.12em] text-[var(--text-muted)] uppercase">
+              Search Results · {itemSearchResults.length}
+            </p>
+            {itemSearchResults.length === 0 ? (
+              <p className="py-3 text-center text-xs text-[var(--text-muted)]">
+                Walang nakitang item para sa &ldquo;{itemSearch.trim()}&rdquo;.
+              </p>
+            ) : (
+              <ul className="max-h-64 space-y-1.5 overflow-y-auto pr-0.5">
+                {itemSearchResults.map((entry) => {
+                  const activeBorrow = getActiveBorrowForItem(
+                    state.inventory,
+                    entry.drawerId,
+                    entry.item.name
+                  );
+                  return (
+                    <li
+                      key={`${entry.drawerId}-${entry.item.code}-${entry.item.name}`}
+                    >
+                      <button
+                        type="button"
+                        onClick={() => {
+                          setPreviewSelection(entry.selection);
+                          setItemSearch("");
+                        }}
+                        className="flex w-full items-center justify-between gap-3 rounded-xl border border-[var(--border-subtle)] bg-[var(--bg-card-inner)] px-3 py-2 text-left transition hover:border-[var(--accent-teal)] hover:bg-[var(--bg-card-hover)]"
+                      >
+                        <div className="flex min-w-0 items-center gap-3">
+                          <span className="w-[4.5rem] shrink-0 font-mono text-xs font-bold text-[var(--accent-teal)]">
+                            {entry.item.code}
+                          </span>
+                          <div className="min-w-0">
+                            <p className="truncate text-sm font-bold text-[var(--text-primary)]">
+                              {entry.item.name}
+                            </p>
+                            <div className="flex flex-wrap items-center gap-2 text-xs text-[var(--text-muted)]">
+                              <span>{entry.locationLabel}</span>
+                              {activeBorrow ? (
+                                <span className="rounded-full border border-[var(--border-amber)] bg-[var(--accent-amber-soft)] px-2 py-0.5 text-[0.62rem] font-extrabold text-[var(--accent-amber)]">
+                                  Hiniram ni {activeBorrow.borrowerName}
+                                </span>
+                              ) : null}
+                            </div>
+                          </div>
+                        </div>
+                        <span className="shrink-0 text-xs font-bold text-[var(--text-primary)]">
+                          {entry.item.qtyLabel}
+                        </span>
+                      </button>
+                    </li>
+                  );
+                })}
+              </ul>
+            )}
+          </section>
+        ) : null}
+      </div>
 
       {/* SCANNER + POST-SCAN (BORROW / RETURN / RESTOCK) MODAL */}
       <AccessibleModal
