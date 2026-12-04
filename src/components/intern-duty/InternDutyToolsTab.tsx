@@ -996,8 +996,7 @@ export function InternDutyToolsTab() {
                               <span>{item.locationCode}</span>
                               {activeBorrow ? (
                                 <span className="rounded-full border border-[var(--border-amber)] bg-[var(--accent-amber-soft)] px-2 py-0.5 text-[0.65rem] font-extrabold text-[var(--accent-amber)]">
-                                  Hiniram ni {activeBorrow.borrowerName} ·
-                                  Borrowed
+                                  Hiniram ni {activeBorrow.borrowerName}
                                 </span>
                               ) : (
                                 <span className="rounded-full bg-[var(--accent-teal-soft)] px-2 py-0.5 text-[0.62rem] font-bold text-[var(--accent-teal)]">
